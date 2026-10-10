@@ -1,26 +1,117 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* =========================================================
+   MeetMind — Design tokens
+   Utilisation : bg-aubergine, text-muted, border-line,
+   rounded-card, font-mono, bg-status-done-bg ...
+   ========================================================= */
+
+@theme {
+  /* --- Couleurs de marque --- */
+  --color-aubergine: #241436;
+  --color-aubergine-light: #3A2456;
+  --color-aubergine-text: #C9BEDA;
+
+  --color-brand-red: #D7372A;
+  --color-brand-red-dark: #B92C21;
+
+  --color-violet: #6B3FA0;
+  --color-violet-dark: #4E2C78;
+  --color-violet-soft: #F4F0FA;
+
+  --color-sky: #128BEA;
+  --color-sky-dark: #0B6FC6;
+  --color-sky-soft: #EAF4FF;
+
+  /* --- Neutres --- */
+  --color-ink: #1E1A24;
+  --color-muted: #5A5463;
+  --color-line: #E3DFE8;
+  --color-line-strong: #D6D1DD;
+  --color-canvas: #F5F4F7;
+  --color-subtle: #FAF9FB;
+  --color-surface: #FFFFFF;
+  --color-login-bg: #F4F4F4;
+
+  /* --- Statuts des réunions (bg / text / dot) --- */
+  --color-status-imported-bg: #EEECF1;
+  --color-status-imported-text: #4A4552;
+  --color-status-imported-dot: #8A8492;
+
+  --color-status-processing-bg: #F1EAFB;
+  --color-status-processing-text: #5B3196;
+  --color-status-processing-dot: #6B3FA0;
+
+  --color-status-review-bg: #FFF1DB;
+  --color-status-review-text: #8A4B00;
+  --color-status-review-dot: #E08A00;
+
+  --color-status-done-bg: #E4F3E9;
+  --color-status-done-text: #1F6B3A;
+  --color-status-done-dot: #2E9A55;
+
+  --color-status-error-bg: #FDECEA;
+  --color-status-error-text: #B42318;
+  --color-status-error-dot: #D7372A;
+
+  /* --- Rayons --- */
+  --radius-btn: 6px;
+  --radius-card: 10px;
+  --radius-badge: 4px;
 }
 
+/* Polices chargées par next/font dans layout.tsx */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-figtree), sans-serif;
+  --font-mono: var(--font-jetbrains), monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  a {
+    color: var(--color-violet);
+  }
+
+  a:hover {
+    color: var(--color-violet-dark);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .btn-primary {
+    @apply inline-flex h-[46px] items-center justify-center gap-2 rounded-btn bg-brand-red px-5 text-[15px] font-bold text-white transition hover:bg-brand-red-dark;
+  }
+
+  .btn-outline {
+    @apply inline-flex h-[46px] items-center justify-center gap-2 rounded-btn border-[1.5px] border-aubergine bg-surface px-5 text-[15px] font-bold text-aubergine transition hover:bg-violet-soft;
+  }
+
+  .btn-sky {
+    @apply inline-flex h-14 items-center justify-center gap-2 rounded bg-sky px-5 text-[19px] font-bold text-white transition hover:bg-sky-dark;
+  }
+
+  .label {
+    @apply text-sm font-semibold text-ink;
+  }
+
+  .input {
+    @apply h-[46px] w-full rounded-btn border border-line-strong bg-surface px-3.5 text-[15px] text-ink placeholder:text-muted focus:border-violet focus:ring-[3px] focus:ring-status-processing-bg focus:outline-none;
+  }
+
+  .card {
+    @apply rounded-card border border-line bg-surface;
+  }
+
+  .page-title {
+    @apply text-[28px] leading-9 font-extrabold tracking-tight text-ink;
+  }
+
+  .page-subtitle {
+    @apply text-base text-muted;
+  }
 }
