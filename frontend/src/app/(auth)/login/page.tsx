@@ -17,59 +17,59 @@ export default function LoginPage() {
         e.preventDefault();
 
         if (!email || !password) {
-            setError("Veuillez remplir tous les champs.");
+            setError("Please fill in all fields.");
             return;
         }
 
         setError("");
-        // TODO (T-10) : appeler POST /auth/login puis rediriger vers /dashboard
+        // TODO (T-10): call POST /auth/login then redirect to /dashboard
         console.log({ email, password });
     }
 
     return (
         <div className="relative flex min-h-screen flex-col items-center justify-center gap-6 overflow-hidden bg-login-bg px-5 py-12">
-            {/* Formes décoratives du fond */}
+            {/* Decorative background shapes */}
             <div aria-hidden="true" className="absolute -left-40 top-32 h-[620px] w-[620px] rotate-[38deg] bg-black/[0.03]" />
             <div aria-hidden="true" className="absolute -right-52 -top-56 h-[560px] w-[560px] rotate-[22deg] bg-black/[0.025]" />
 
             <main className="relative flex w-full max-w-[1110px] flex-wrap rounded bg-surface shadow-[0_2px_30px_rgba(0,0,0,0.06)]">
-                {/* ===== Colonne gauche : formulaire ===== */}
+                {/* ===== Left column: form ===== */}
                 <section className="flex flex-[1_1_420px] flex-col gap-8 p-10 sm:p-16">
                     <Logo size="md" />
 
                     <div className="flex flex-col gap-1.5">
-                        <h1 className="text-[32px] leading-10 font-semibold text-ink">Se connecter</h1>
-                        <p className="text-[19px] text-muted">pour accéder à MeetMind</p>
+                        <h1 className="text-[32px] leading-10 font-semibold text-ink">Sign in</h1>
+                        <p className="text-[19px] text-muted">to continue to MeetMind</p>
                     </div>
 
                     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-7">
                         <div className="flex flex-col gap-3.5">
                             <label htmlFor="email" className="sr-only">
-                                Adresse e-mail
+                                Email address
                             </label>
                             <input
                                 id="email"
                                 type="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                placeholder="Adresse e-mail"
+                                placeholder="Email address"
                                 className="h-14 rounded-sm border border-line-strong bg-subtle px-4 text-lg text-ink placeholder:text-muted focus:border-sky focus:ring-[3px] focus:ring-sky-soft focus:outline-none"
                             />
 
                             <label htmlFor="password" className="sr-only">
-                                Mot de passe
+                                Password
                             </label>
                             <input
                                 id="password"
                                 type="password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                placeholder="Mot de passe"
+                                placeholder="Password"
                                 className="h-14 rounded-sm border border-line-strong bg-subtle px-4 text-lg text-ink placeholder:text-muted focus:border-sky focus:ring-[3px] focus:ring-sky-soft focus:outline-none"
                             />
 
                             <Link href="#" className="self-end text-[15px] font-semibold text-sky-dark hover:underline">
-                                Mot de passe oublié ?
+                                Forgot password?
                             </Link>
                         </div>
 
@@ -80,12 +80,12 @@ export default function LoginPage() {
                         )}
 
                         <button type="submit" className="btn-sky w-full">
-                            Se connecter
+                            Sign in
                         </button>
                     </form>
 
                     <div className="flex flex-col gap-3.5">
-                        <span className="text-lg font-semibold text-ink">Se connecter à l&apos;aide de</span>
+                        <span className="text-lg font-semibold text-ink">Or sign in with</span>
                         <Link
                             href={GOOGLE_AUTH_URL}
                             className="inline-flex h-[52px] w-fit items-center gap-2.5 rounded bg-login-bg px-[18px] font-bold text-ink hover:bg-line"
@@ -101,28 +101,28 @@ export default function LoginPage() {
                     </div>
 
                     <p className="text-[17px] text-muted">
-                        Vous n&apos;avez pas de compte MeetMind ?{" "}
+                        Don&apos;t have a MeetMind account?{" "}
                         <Link href="/register" className="font-bold text-sky-dark hover:underline">
-                            S&apos;inscrire maintenant
+                            Sign up now
                         </Link>
                     </p>
                 </section>
 
-                {/* ===== Colonne droite : illustration ===== */}
+                {/* ===== Right column: illustration ===== */}
                 <aside className="my-10 flex flex-[1_1_420px] flex-col items-center justify-center gap-6 border-l border-black/5 px-14 py-6 text-center">
                     <LoginIllustration />
 
                     <div className="flex max-w-[380px] flex-col gap-3">
                         <h2 className="text-[22px] leading-[30px] font-bold text-ink">
-                            Vos réunions, transformées en tâches suivies
+                            Your meetings, turned into tracked tasks
                         </h2>
                         <p className="text-[17px] leading-relaxed text-muted">
-                            Importez l&apos;enregistrement, validez les tâches proposées par l&apos;IA et retrouvez-les directement dans Trello.
+                            Upload the recording, approve the tasks suggested by AI, and find them right in Trello.
                         </p>
                     </div>
 
                     <Link href="#" className="rounded-full bg-sky-soft px-6 py-3 text-[17px] font-bold text-sky-dark hover:bg-sky hover:text-white">
-                        En savoir plus
+                        Learn more
                     </Link>
 
                     <div aria-hidden="true" className="flex items-center gap-1.5">
@@ -133,7 +133,7 @@ export default function LoginPage() {
                 </aside>
             </main>
 
-            <footer className="relative text-[15px] text-muted">© 2026 MeetMind · TEK-UP · Projet de développement</footer>
+            <footer className="relative text-[15px] text-muted">© 2026 MeetMind · TEK-UP · Development project</footer>
         </div>
     );
 }
