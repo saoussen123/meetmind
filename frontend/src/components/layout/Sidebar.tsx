@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { meetingsToReview } from "@/lib/mock-meetings";
 
 const iconProps = {
     "aria-hidden": true,
@@ -60,6 +61,9 @@ const links = [
     },
 ];
 
+// Red count badge on the Meetings item
+const badges: Record<string, number> = { "/meetings": meetingsToReview.length };
+
 export default function Sidebar() {
     const pathname = usePathname();
 
@@ -69,6 +73,7 @@ export default function Sidebar() {
             <ul className="flex md:flex-col">
                 {links.map((link) => {
                     const active = pathname.startsWith(link.href);
+                    const badge = badges[link.href] ?? 0;
 
                     return (
                         <li key={link.href} className="flex-1 md:flex-none">
@@ -81,8 +86,21 @@ export default function Sidebar() {
                                         : "border-transparent font-semibold text-aubergine-text hover:text-white"
                                 }`}
                             >
-                                {link.icon}
+                                {badge > 0 ? (
+                                    <span className="relative flex">
+                                        {link.icon}
+                                        <span
+                                            aria-hidden="true"
+                                            className="absolute -top-2 -right-3 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-red px-1 text-[11px] font-bold text-white"
+                                        >
+                                            {badge}
+                                        </span>
+                                    </span>
+                                ) : (
+                                    link.icon
+                                )}
                                 {link.label}
+                                {badge > 0 && <span className="sr-only">, {badge} to review</span>}
                             </Link>
                         </li>
                     );
