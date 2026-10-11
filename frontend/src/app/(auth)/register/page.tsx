@@ -2,12 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Logo from "@/components/ui/Logo";
+import { API_URL, apiPost, ApiError } from "@/lib/api";
+import { saveSession } from "@/lib/auth";
+import type { AuthResponse } from "@/types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 const GOOGLE_AUTH_URL = API_URL + "/auth/google";
 
 export default function RegisterPage() {
+    const router = useRouter();
     const [firstName, setFirstName] = useState("");
     const [lastName, setLastName] = useState("");
     const [email, setEmail] = useState("");
@@ -15,6 +19,7 @@ export default function RegisterPage() {
     const [showPassword, setShowPassword] = useState(false);
     const [acceptTerms, setAcceptTerms] = useState(false);
     const [error, setError] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const rules = [
         { label: "8 characters", valid: password.length >= 8 },
@@ -22,7 +27,7 @@ export default function RegisterPage() {
         { label: "One uppercase letter", valid: /[A-Z]/.test(password) },
     ];
 
-    function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
+    async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
         e.preventDefault();
 
         if (!email || !password) {
@@ -39,8 +44,17 @@ export default function RegisterPage() {
         }
 
         setError("");
-        // TODO: call POST /auth/register then redirect to /dashboard
-        console.log({ firstName, lastName, email, password });
+        setIsSubmitting(true);
+
+        try {
+            const session = await apiPost<AuthResponse>("/auth/register", { firstName, lastName, email, password });
+            saveSession(session);
+            router.push("/dashboard");
+        } catch (err) {
+            // Backend messages: "An account already exists with this email.", validation errors...
+            setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+            setIsSubmitting(false);
+        }
     }
 
     return (
@@ -169,8 +183,8 @@ export default function RegisterPage() {
                         </p>
                     )}
 
-                    <button type="submit" className="btn-primary w-full">
-                        Create my account
+                    <button type="submit" disabled={isSubmitting} className="btn-primary w-full disabled:opacity-60">
+                        {isSubmitting ? "Creating your account…" : "Create my account"}
                     </button>
                 </form>
 
