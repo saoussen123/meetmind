@@ -1,3 +1,5 @@
+import type { MeetingStatus } from "@/components/ui/StatusBadge";
+
 // Shapes returned by the backend (backend/src/modules/auth/auth.service.ts)
 
 export type User = {
@@ -10,6 +12,23 @@ export type User = {
 export type AuthResponse = {
     accessToken: string;
     user: User;
+};
+
+// A meeting as returned by GET /meetings and POST /meetings
+// (backend/src/modules/meetings/meetings.service.ts: no file path, no owner)
+export type ApiMeeting = {
+    id: string;
+    title: string;
+    date: string; // YYYY-MM-DD
+    language: string;
+    participants: string[];
+    status: MeetingStatus;
+    originalName: string;
+    mimeType: string;
+    size: number;
+    durationSeconds: number | null;
+    createdAt: string; // ISO date-time
+    updatedAt: string;
 };
 
 // Dashboard shapes (mock data in lib/mock-dashboard.ts until the meetings/tasks backend exists)

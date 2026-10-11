@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import StatusBadge, { type MeetingStatus } from "@/components/ui/StatusBadge";
 import { formatNumericDate, formatShortDate } from "@/lib/dates";
-import { type Meeting, mockMeetings } from "@/lib/mock-meetings";
+import type { Meeting } from "@/lib/mock-meetings";
 
 type Filter = "all" | Extract<MeetingStatus, "processing" | "to_review" | "done">;
 
@@ -16,14 +16,15 @@ const filters: { value: Filter; label: string }[] = [
 ];
 
 type MeetingsTableProps = {
-    meetings?: Meeting[];
+    // Real rows on /meetings (lib/meetings.ts → toMeetingRow), mock rows on the dashboard for now
+    meetings: Meeting[];
     // "compact": plain table for the dashboard (no card, toolbar, codes, actions or footer)
     variant?: "full" | "compact";
 };
 
 const muted = <span className="text-muted">—</span>;
 
-export default function MeetingsTable({ meetings: source = mockMeetings, variant = "full" }: MeetingsTableProps) {
+export default function MeetingsTable({ meetings: source, variant = "full" }: MeetingsTableProps) {
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState<Filter>("all");
 

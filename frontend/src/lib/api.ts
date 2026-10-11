@@ -1,5 +1,5 @@
 import { getToken } from "@/lib/auth";
-import type { AuthResponse, User } from "@/types";
+import type { ApiMeeting, AuthResponse, User } from "@/types";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -57,4 +57,9 @@ export function login(email: string, password: string): Promise<AuthResponse> {
 // Pass a token explicitly when it is not saved yet (Google callback)
 export function getMe(token?: string): Promise<User> {
     return apiGet<User>("/auth/me", token);
+}
+
+// The logged-in user's meetings, newest first
+export function getMeetings(): Promise<ApiMeeting[]> {
+    return apiGet<ApiMeeting[]>("/meetings");
 }
