@@ -16,7 +16,7 @@ const jetbrains = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "MeetMind",
-  description: "Transformez vos réunions en tâches suivies",
+  description: "Turn your meetings into tracked tasks",
 };
 
 export default function RootLayout({
@@ -25,7 +25,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className={`${figtree.variable} ${jetbrains.variable}`}>
+    <html lang="en" className={`${figtree.variable} ${jetbrains.variable}`}>
       <body className="font-sans antialiased">{children}</body>
     </html>
   );
