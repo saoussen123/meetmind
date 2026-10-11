@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+// Front-end only for now: nothing is recorded or sent (the recording will be added later)
 
 const LANGUAGES = [
     { value: "fr", label: "French" },
@@ -19,121 +18,12 @@ const STEPS = [
     { title: "Your validation", description: "You approve before sending" },
 ];
 
-// Browsers record in different formats: Chrome/Edge/Safari support mp4, Firefox only webm
-const RECORDING_FORMATS = [
-    { mimeType: "audio/mp4", extension: ".m4a" },
-    { mimeType: "audio/webm", extension: ".webm" },
-];
-
-function formatMb(bytes: number) {
-    return (bytes / (1024 * 1024)).toFixed(1);
-}
-
-function formatDuration(seconds: number) {
-    const minutes = Math.floor(seconds / 60);
-    return `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 export default function NewMeetingPage() {
-    const router = useRouter();
-
     const [title, setTitle] = useState("");
     const [date, setDate] = useState("");
     const [language, setLanguage] = useState("fr");
     const [participants, setParticipants] = useState<string[]>([]);
     const [participantInput, setParticipantInput] = useState("");
-    const [file, setFile] = useState<File | null>(null);
-    const [isRecording, setIsRecording] = useState(false);
-    const [elapsed, setElapsed] = useState(0);
-    const [progress, setProgress] = useState<number | null>(null);
-    const [error, setError] = useState("");
-
-    const recorderRef = useRef<MediaRecorder | null>(null);
-    const streamRef = useRef<MediaStream | null>(null);
-    const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-    const chunksRef = useRef<Blob[]>([]);
-    const formatRef = useRef(RECORDING_FORMATS[0]);
-
-    const isUploading = progress !== null;
-
-    // Release the microphone if the user leaves the page while recording
-    useEffect(() => {
-        return () => {
-            if (timerRef.current) clearInterval(timerRef.current);
-            streamRef.current?.getTracks().forEach((track) => track.stop());
-        };
-    }, []);
-
-    async function startRecording() {
-        // Checked first: the recording is sent as soon as it stops
-        if (!title.trim() || !date) {
-            setError("Please fill in the title and the date before recording.");
-            return;
-        }
-        if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-            setError("Your browser does not support audio recording.");
-            return;
-        }
-
-        let stream: MediaStream;
-        try {
-            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        } catch {
-            setError("Microphone access was denied.");
-            return;
-        }
-
-        const format = RECORDING_FORMATS.find((f) => MediaRecorder.isTypeSupported(f.mimeType)) ?? RECORDING_FORMATS[1];
-        const recorder = new MediaRecorder(stream, { mimeType: format.mimeType });
-        const chunks: Blob[] = [];
-
-        recorder.ondataavailable = (event) => {
-            if (event.data.size > 0) chunks.push(event.data);
-        };
-
-        streamRef.current = stream;
-        recorderRef.current = recorder;
-        chunksRef.current = chunks;
-        formatRef.current = format;
-        recorder.start();
-
-        setError("");
-        setFile(null);
-        setProgress(null);
-        setElapsed(0);
-        setIsRecording(true);
-        timerRef.current = setInterval(() => setElapsed((s) => s + 1), 1000);
-    }
-
-    function stopRecording() {
-        const recorder = recorderRef.current;
-        if (!recorder) return;
-
-        // Registered here (not in startRecording) so sendRecording sees the latest title, date and participants
-        recorder.addEventListener(
-            "stop",
-            () => {
-                const format = formatRef.current;
-                const blob = new Blob(chunksRef.current, { type: format.mimeType });
-                const today = new Date().toISOString().slice(0, 10);
-                const recording = new File([blob], `recording-${today}${format.extension}`, { type: format.mimeType });
-
-                streamRef.current?.getTracks().forEach((track) => track.stop());
-                setFile(recording);
-                sendRecording(recording);
-            },
-            { once: true },
-        );
-
-        recorder.stop();
-        if (timerRef.current) clearInterval(timerRef.current);
-        setIsRecording(false);
-    }
-
-    function removeFile() {
-        setFile(null);
-        setProgress(null);
-    }
 
     function addParticipant() {
         const value = participantInput.trim().replace(/,$/, "");
@@ -152,57 +42,8 @@ export default function NewMeetingPage() {
         }
     }
 
-    function sendRecording(recording: File) {
-        if (!title.trim() || !date) {
-            setError("Please fill in the title and the date, then retry.");
-            return;
-        }
-
-        setError("");
-
-        const formData = new FormData();
-        formData.append("title", title.trim());
-        formData.append("date", date);
-        formData.append("language", language);
-        formData.append("participants", JSON.stringify(participants));
-        formData.append("file", recording);
-
-        // XMLHttpRequest instead of fetch so we can follow the upload progress
-        const xhr = new XMLHttpRequest();
-        xhr.open("POST", API_URL + "/meetings");
-        // TODO: add the JWT once lib/auth.ts exists
-        // xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-
-        xhr.upload.onprogress = (event) => {
-            if (event.lengthComputable) {
-                setProgress(Math.round((event.loaded / event.total) * 100));
-            }
-        };
-        xhr.onload = () => {
-            if (xhr.status >= 200 && xhr.status < 300) {
-                router.push("/meetings");
-            } else {
-                setProgress(null);
-                setError("Sending the recording failed. Please try again.");
-            }
-        };
-        xhr.onerror = () => {
-            setProgress(null);
-            setError("Unable to reach the server.");
-        };
-
-        setProgress(0);
-        xhr.send(formData);
-    }
-
-    const recordingStepDescription = isUploading
-        ? `In progress · ${progress} %`
-        : file
-          ? "Not sent yet"
-          : STEPS[0].description;
-
     return (
-        <div className="mx-auto flex max-w-[1300px] flex-col gap-6 px-5 py-8 sm:px-10">
+        <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-2">
                 <Link href="/meetings" className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold">
                     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -280,85 +121,20 @@ export default function NewMeetingPage() {
                     <section className="flex flex-col gap-4 p-6 sm:p-7">
                         <h2 className="text-lg font-bold text-ink">Recording</h2>
 
-                        <div
-                            className={`flex flex-col items-center gap-3 rounded-card border border-dashed px-5 py-10 text-center transition ${
-                                isRecording ? "border-brand-red bg-status-error-bg" : "border-line-strong bg-subtle"
-                            }`}
-                        >
-                            <span
-                                className={`flex h-[52px] w-[52px] items-center justify-center rounded-card ${
-                                    isRecording ? "bg-brand-red text-white" : "bg-violet-soft text-ink"
-                                }`}
-                            >
+                        <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-line-strong bg-subtle px-5 py-10 text-center">
+                            <span className="flex h-[52px] w-[52px] items-center justify-center rounded-card bg-violet-soft text-ink">
                                 <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <rect x="9" y="3" width="6" height="11" rx="3" />
                                     <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
                                 </svg>
                             </span>
-
-                            {isRecording ? (
-                                <>
-                                    <p className="flex items-center gap-2 text-[17px] font-bold text-ink">
-                                        <span aria-hidden="true" className="h-2.5 w-2.5 animate-pulse rounded-full bg-brand-red" />
-                                        Recording…
-                                    </p>
-                                    <p role="timer" className="font-mono text-2xl text-ink">{formatDuration(elapsed)}</p>
-                                    <button type="button" onClick={stopRecording} className="btn-outline">
-                                        <span aria-hidden="true" className="h-3 w-3 rounded-[2px] bg-brand-red" />
-                                        Stop recording
-                                    </button>
-                                </>
-                            ) : (
-                                <>
-                                    <p className="text-[17px] font-bold text-ink">Record your meeting</p>
-                                    <button type="button" onClick={startRecording} disabled={isUploading} className="btn-outline disabled:opacity-60">
-                                        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-brand-red" />
-                                        {file ? "Record again" : "Start recording"}
-                                    </button>
-                                </>
-                            )}
+                            <p className="text-[17px] font-bold text-ink">Record your meeting</p>
+                            {/* Design only: the recording will be wired later */}
+                            <button type="button" className="btn-outline">
+                                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-brand-red" />
+                                Start recording
+                            </button>
                         </div>
-
-                        {file && (
-                            <div className="card flex items-center gap-4 p-4">
-                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-btn bg-aubergine text-white">
-                                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M9 18V5l12-2v13" />
-                                        <circle cx="6" cy="18" r="3" />
-                                        <circle cx="18" cy="16" r="3" />
-                                    </svg>
-                                </span>
-                                <div className="flex min-w-0 flex-1 flex-col gap-2">
-                                    <div className="flex items-baseline justify-between gap-3">
-                                        <span className="truncate font-mono text-sm text-ink">{file.name}</span>
-                                        <span className="shrink-0 font-mono text-xs text-muted">
-                                            {isUploading
-                                                ? `${formatMb((file.size * progress) / 100)} / ${formatMb(file.size)} MB · ${progress} %`
-                                                : `${formatMb(file.size)} MB`}
-                                        </span>
-                                    </div>
-                                    <div className="h-1.5 overflow-hidden rounded-full bg-line">
-                                        <div className="h-full rounded-full bg-violet transition-[width]" style={{ width: `${progress ?? 0}%` }} />
-                                    </div>
-                                </div>
-                                <button type="button" onClick={removeFile} disabled={isUploading} aria-label="Delete recording" className="text-muted hover:text-ink disabled:opacity-40">
-                                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                                        <path d="M6 6l12 12M18 6 6 18" />
-                                    </svg>
-                                </button>
-                            </div>
-                        )}
-
-                        {error && (
-                            <p role="alert" className="flex items-center justify-between gap-3 rounded-btn bg-status-error-bg px-4 py-2.5 text-sm font-medium text-status-error-text">
-                                {error}
-                                {file && !isUploading && !isRecording && (
-                                    <button type="button" onClick={() => sendRecording(file)} className="shrink-0 font-bold underline">
-                                        Retry
-                                    </button>
-                                )}
-                            </p>
-                        )}
                     </section>
                 </div>
 
@@ -383,7 +159,7 @@ export default function NewMeetingPage() {
                                     </span>
                                     <div className="flex flex-col">
                                         <span className="text-[15px] font-bold text-ink">{step.title}</span>
-                                        <span className="text-sm text-muted">{active ? recordingStepDescription : step.description}</span>
+                                        <span className="text-sm text-muted">{step.description}</span>
                                     </div>
                                 </li>
                             );

@@ -1,14 +1,26 @@
+import { Suspense } from "react";
+import AppHeader from "@/components/layout/AppHeader";
+import AuthGuard from "@/components/layout/AuthGuard";
 import Sidebar from "@/components/layout/Sidebar";
-import Topbar from "@/components/layout/Topbar";
 
-export default function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function AppLayout({
+    children,
+}: Readonly<{
+    children: React.ReactNode;
+}>) {
     return (
-        <div className="flex h-screen flex-col">
-            <Topbar />
-            <div className="flex min-h-0 flex-1">
-                <Sidebar />
-                <main className="flex-1 overflow-y-auto bg-canvas">{children}</main>
+        <AuthGuard>
+            <div className="flex min-h-screen flex-col bg-canvas">
+                <AppHeader />
+
+                <div className="flex flex-1 flex-wrap md:flex-nowrap">
+                    {/* Sidebar reads the pathname: Next 16 needs a Suspense boundary for routes like /meetings/[id] */}
+                    <Suspense fallback={<div aria-hidden="true" className="w-full bg-aubergine md:w-24" />}>
+                        <Sidebar />
+                    </Suspense>
+                    <main className="min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-9">{children}</main>
+                </div>
             </div>
-        </div>
+        </AuthGuard>
     );
 }

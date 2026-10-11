@@ -1,0 +1,153 @@
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Test, TestingModule } from '@nestjs/testing';
+import * as bcrypt from 'bcrypt';
+import { QueryFailedError } from 'typeorm';
+import { User } from '../users/user.entity';
+import { UsersService } from '../users/users.service';
+import { AuthService } from './auth.service';
+
+describe('AuthService', () => {
+  let authService: AuthService;
+  const usersService = {
+    findByEmail: jest.fn(),
+    findByEmailWithPassword: jest.fn(),
+    create: jest.fn(),
+  };
+  const jwtService = { signAsync: jest.fn() };
+
+  const dto = {
+    email: 'feriel@example.com',
+    password: 'Password1',
+    firstName: 'Feriel',
+    lastName: '',
+  };
+
+  beforeEach(async () => {
+    jest.resetAllMocks();
+    jwtService.signAsync.mockResolvedValue('signed-token');
+    usersService.create.mockImplementation((data: Partial<User>) =>
+      Promise.resolve({ ...data, id: 'user-id', password: undefined }),
+    );
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: UsersService, useValue: usersService },
+        { provide: JwtService, useValue: jwtService },
+      ],
+    }).compile();
+
+    authService = module.get(AuthService);
+  });
+
+  it('hashes the password, creates the user and returns a token', async () => {
+    usersService.findByEmail.mockResolvedValue(null);
+
+    const result = await authService.register(dto);
+
+    const created = usersService.create.mock.calls[0][0] as User;
+    expect(created.password).not.toBe(dto.password);
+    expect(await bcrypt.compare(dto.password, created.password as string)).toBe(
+      true,
+    );
+    expect(created.lastName).toBeNull();
+
+    expect(jwtService.signAsync).toHaveBeenCalledWith({
+      sub: 'user-id',
+      email: dto.email,
+    });
+    expect(result).toEqual({
+      accessToken: 'signed-token',
+      user: {
+        id: 'user-id',
+        email: dto.email,
+        firstName: 'Feriel',
+        lastName: null,
+      },
+    });
+  });
+
+  it('rejects an email that is already used', async () => {
+    usersService.findByEmail.mockResolvedValue({ id: 'existing' });
+
+    await expect(authService.register(dto)).rejects.toThrow(ConflictException);
+    expect(usersService.create).not.toHaveBeenCalled();
+  });
+
+  it('turns a unique-index violation into a conflict', async () => {
+    usersService.findByEmail.mockResolvedValue(null);
+    usersService.create.mockRejectedValue(
+      new QueryFailedError(
+        'INSERT',
+        [],
+        Object.assign(new Error(), { code: '23505' }),
+      ),
+    );
+
+    await expect(authService.register(dto)).rejects.toThrow(ConflictException);
+  });
+
+  describe('login', () => {
+    const credentials = { email: 'feriel@example.com', password: 'Password1' };
+
+    const storedUser = async (password: string | null) => ({
+      id: 'user-id',
+      email: credentials.email,
+      password: password && (await bcrypt.hash(password, 4)),
+      firstName: 'Feriel',
+      lastName: null,
+    });
+
+    it('returns a token and the user when the password is correct', async () => {
+      usersService.findByEmailWithPassword.mockResolvedValue(
+        await storedUser(credentials.password),
+      );
+
+      const result = await authService.login(credentials);
+
+      expect(jwtService.signAsync).toHaveBeenCalledWith({
+        sub: 'user-id',
+        email: credentials.email,
+      });
+      expect(result).toEqual({
+        accessToken: 'signed-token',
+        user: {
+          id: 'user-id',
+          email: credentials.email,
+          firstName: 'Feriel',
+          lastName: null,
+        },
+      });
+    });
+
+    it('rejects a wrong password', async () => {
+      usersService.findByEmailWithPassword.mockResolvedValue(
+        await storedUser('OtherPassword1'),
+      );
+
+      await expect(authService.login(credentials)).rejects.toThrow(
+        new UnauthorizedException('Invalid email or password'),
+      );
+      expect(jwtService.signAsync).not.toHaveBeenCalled();
+    });
+
+    it('rejects an unknown email with the same message', async () => {
+      usersService.findByEmailWithPassword.mockResolvedValue(null);
+
+      await expect(authService.login(credentials)).rejects.toThrow(
+        new UnauthorizedException('Invalid email or password'),
+      );
+    });
+
+    it('rejects a Google-only account (no password)', async () => {
+      usersService.findByEmailWithPassword.mockResolvedValue(
+        await storedUser(null),
+      );
+
+      await expect(authService.login(credentials)).rejects.toThrow(
+        new UnauthorizedException('This account uses Google sign-in'),
+      );
+    });
+  });
+});

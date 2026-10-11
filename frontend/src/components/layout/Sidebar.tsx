@@ -1,92 +1,111 @@
 "use client";
 
-import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { meetingsToReview } from "@/lib/mock-meetings";
 
-const items = [
+const iconProps = {
+    "aria-hidden": true,
+    width: 22,
+    height: 22,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+} as const;
+
+const links = [
     {
-        href: "/dashboard",
         label: "Home",
+        href: "/dashboard",
         icon: (
-            <>
+            <svg {...iconProps}>
                 <path d="M3 10.5 12 3l9 7.5" />
-                <path d="M5 9v11h14V9" />
-            </>
+                <path d="M5 9v12h14V9" />
+            </svg>
         ),
     },
     {
-        href: "/meetings",
         label: "Meetings",
+        href: "/meetings",
         icon: (
-            <>
-                <rect x="3" y="6" width="13" height="12" rx="2" />
-                <path d="m16 10 5-3v10l-5-3" />
-            </>
+            <svg {...iconProps}>
+                <rect x="2" y="6" width="14" height="12" rx="2" />
+                <path d="m16 10 6-3v10l-6-3" />
+            </svg>
         ),
     },
     {
-        href: "/tasks",
         label: "Tasks",
+        href: "/tasks",
         icon: (
-            <>
-                <path d="M9 6h12M9 12h12M9 18h12" />
-                <path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2" />
-            </>
+            <svg {...iconProps}>
+                <path d="m3 6 1.5 1.5L7 5" />
+                <path d="m3 12 1.5 1.5L7 11" />
+                <path d="m3 18 1.5 1.5L7 17" />
+                <path d="M11 6h10M11 12h10M11 18h10" />
+            </svg>
         ),
     },
     {
-        href: "/settings",
         label: "Settings",
+        href: "/settings",
         icon: (
-            <>
+            <svg {...iconProps}>
                 <circle cx="12" cy="12" r="3" />
-                <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
-            </>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
         ),
     },
 ];
 
-function NavLinks({ pathname }: { pathname: string | null }) {
-    return (
-        <ul className="flex flex-col">
-            {items.map((item) => {
-                const active = pathname?.startsWith(item.href) ?? false;
-
-                return (
-                    <li key={item.href}>
-                        <Link
-                            href={item.href}
-                            aria-current={active ? "page" : undefined}
-                            className={`flex flex-col items-center gap-1.5 border-l-[3px] py-4 text-[13px] ${
-                                active
-                                    ? "border-brand-red bg-aubergine-light font-bold text-white hover:text-white"
-                                    : "border-transparent font-semibold text-aubergine-text hover:bg-aubergine-light hover:text-white"
-                            }`}
-                        >
-                            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                                {item.icon}
-                            </svg>
-                            {item.label}
-                        </Link>
-                    </li>
-                );
-            })}
-        </ul>
-    );
-}
-
-function ActiveNavLinks() {
-    return <NavLinks pathname={usePathname()} />;
-}
+// Red count badge on the Meetings item
+const badges: Record<string, number> = { "/meetings": meetingsToReview.length };
 
 export default function Sidebar() {
+    const pathname = usePathname();
+
     return (
-        <nav aria-label="Main navigation" className="w-24 shrink-0 bg-aubergine pt-2">
-            {/* usePathname suspends on dynamic routes (meetings/[id]) with cacheComponents */}
-            <Suspense fallback={<NavLinks pathname={null} />}>
-                <ActiveNavLinks />
-            </Suspense>
+        <nav aria-label="Main navigation" className="w-full bg-aubergine md:w-24 md:pt-3">
+            {/* Horizontal bar on small screens, vertical column from md */}
+            <ul className="flex md:flex-col">
+                {links.map((link) => {
+                    const active = pathname.startsWith(link.href);
+                    const badge = badges[link.href] ?? 0;
+
+                    return (
+                        <li key={link.href} className="flex-1 md:flex-none">
+                            <Link
+                                href={link.href}
+                                aria-current={active ? "page" : undefined}
+                                className={`flex flex-col items-center gap-1.5 border-l-[3px] px-1 py-3.5 text-[13px] ${
+                                    active
+                                        ? "border-brand-red bg-aubergine-light font-bold text-white hover:text-white"
+                                        : "border-transparent font-semibold text-aubergine-text hover:text-white"
+                                }`}
+                            >
+                                {badge > 0 ? (
+                                    <span className="relative flex">
+                                        {link.icon}
+                                        <span
+                                            aria-hidden="true"
+                                            className="absolute -top-2 -right-3 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-red px-1 text-[11px] font-bold text-white"
+                                        >
+                                            {badge}
+                                        </span>
+                                    </span>
+                                ) : (
+                                    link.icon
+                                )}
+                                {link.label}
+                                {badge > 0 && <span className="sr-only">, {badge} to review</span>}
+                            </Link>
+                        </li>
+                    );
+                })}
+            </ul>
         </nav>
     );
 }
