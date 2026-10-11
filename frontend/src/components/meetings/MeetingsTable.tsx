@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import StatusBadge, { type MeetingStatus } from "@/components/ui/StatusBadge";
-import { mockMeetings } from "@/lib/mock-meetings";
+import { formatNumericDate, formatShortDate } from "@/lib/dates";
+import { type Meeting, mockMeetings } from "@/lib/mock-meetings";
 
 type Filter = "all" | Extract<MeetingStatus, "processing" | "to_review" | "done">;
 
@@ -14,12 +15,24 @@ const filters: { value: Filter; label: string }[] = [
     { value: "done", label: "Done" },
 ];
 
-export default function MeetingsTable() {
+type MeetingsTableProps = {
+    meetings?: Meeting[];
+    // "compact": plain table for the dashboard (no card, toolbar, codes, actions or footer)
+    variant?: "full" | "compact";
+};
+
+const muted = <span className="text-muted">—</span>;
+
+export default function MeetingsTable({ meetings: source = mockMeetings, variant = "full" }: MeetingsTableProps) {
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState<Filter>("all");
 
+    if (variant === "compact") {
+        return <CompactTable meetings={source} />;
+    }
+
     const query = search.trim().toLowerCase();
-    const meetings = mockMeetings.filter(
+    const meetings = source.filter(
         (m) => (filter === "all" || m.status === filter) && m.title.toLowerCase().includes(query),
     );
 
@@ -108,14 +121,12 @@ export default function MeetingsTable() {
                                         <div className="text-[15px] font-bold text-ink">{m.title}</div>
                                         <div className="font-mono text-xs text-muted">{m.code}</div>
                                     </td>
-                                    <td className="px-5 py-4 font-mono text-[13px] text-ink">{m.date}</td>
-                                    <td className="px-5 py-4 font-mono text-[13px] text-ink">{m.duration}</td>
+                                    <td className="px-5 py-4 font-mono text-[13px] text-ink">{formatNumericDate(m.startedAt)}</td>
+                                    <td className="px-5 py-4 font-mono text-[13px] text-ink">{m.duration ?? muted}</td>
                                     <td className="px-5 py-4">
                                         <StatusBadge status={m.status} />
                                     </td>
-                                    <td className="px-5 py-4 text-[15px] text-ink">
-                                        {m.tasksLabel ?? <span className="text-muted">—</span>}
-                                    </td>
+                                    <td className="px-5 py-4 text-[15px] text-ink">{m.tasksLabel ?? muted}</td>
                                     <td className="px-5 py-4 text-right">
                                         <Link
                                             href={m.action === "review" ? `/meetings/${m.id}/review` : `/meetings/${m.id}`}
@@ -136,6 +147,45 @@ export default function MeetingsTable() {
                 <span className="font-mono text-xs">{meetings.length} meetings</span>
                 <span>Page 1 of 1</span>
             </div>
+        </div>
+    );
+}
+
+function CompactTable({ meetings }: { meetings: Meeting[] }) {
+    return (
+        <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] border-collapse text-left">
+                <thead>
+                    <tr className="border-y border-line bg-subtle text-xs font-bold tracking-wide text-muted uppercase">
+                        <th scope="col" className="px-6 py-3">Meeting</th>
+                        <th scope="col" className="px-6 py-3">Date</th>
+                        <th scope="col" className="px-6 py-3">Duration</th>
+                        <th scope="col" className="px-6 py-3">Tasks</th>
+                        <th scope="col" className="px-6 py-3">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {meetings.length === 0 ? (
+                        <tr>
+                            <td colSpan={5} className="px-6 py-8 text-center text-muted">
+                                No meeting yet.
+                            </td>
+                        </tr>
+                    ) : (
+                        meetings.map((m) => (
+                            <tr key={m.id} className="border-b border-line last:border-b-0">
+                                <td className="px-6 py-4 text-[15px] font-bold text-ink">{m.title}</td>
+                                <td className="px-6 py-4 text-[15px] whitespace-nowrap text-ink">{formatShortDate(m.startedAt)}</td>
+                                <td className="px-6 py-4 font-mono text-[13px] text-ink">{m.duration ?? muted}</td>
+                                <td className="px-6 py-4 text-[15px] text-ink">{m.taskCount ?? muted}</td>
+                                <td className="px-6 py-4">
+                                    <StatusBadge status={m.status} />
+                                </td>
+                            </tr>
+                        ))
+                    )}
+                </tbody>
+            </table>
         </div>
     );
 }
