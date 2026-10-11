@@ -1,0 +1,93 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const iconProps = {
+    "aria-hidden": true,
+    width: 22,
+    height: 22,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+} as const;
+
+const links = [
+    {
+        label: "Home",
+        href: "/dashboard",
+        icon: (
+            <svg {...iconProps}>
+                <path d="M3 10.5 12 3l9 7.5" />
+                <path d="M5 9v12h14V9" />
+            </svg>
+        ),
+    },
+    {
+        label: "Meetings",
+        href: "/meetings",
+        icon: (
+            <svg {...iconProps}>
+                <rect x="2" y="6" width="14" height="12" rx="2" />
+                <path d="m16 10 6-3v10l-6-3" />
+            </svg>
+        ),
+    },
+    {
+        label: "Tasks",
+        href: "/tasks",
+        icon: (
+            <svg {...iconProps}>
+                <path d="m3 6 1.5 1.5L7 5" />
+                <path d="m3 12 1.5 1.5L7 11" />
+                <path d="m3 18 1.5 1.5L7 17" />
+                <path d="M11 6h10M11 12h10M11 18h10" />
+            </svg>
+        ),
+    },
+    {
+        label: "Settings",
+        href: "/settings",
+        icon: (
+            <svg {...iconProps}>
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+        ),
+    },
+];
+
+export default function Sidebar() {
+    const pathname = usePathname();
+
+    return (
+        <nav aria-label="Main navigation" className="w-full bg-aubergine md:w-24 md:pt-3">
+            {/* Horizontal bar on small screens, vertical column from md */}
+            <ul className="flex md:flex-col">
+                {links.map((link) => {
+                    const active = pathname.startsWith(link.href);
+
+                    return (
+                        <li key={link.href} className="flex-1 md:flex-none">
+                            <Link
+                                href={link.href}
+                                aria-current={active ? "page" : undefined}
+                                className={`flex flex-col items-center gap-1.5 border-l-[3px] px-1 py-3.5 text-[13px] ${
+                                    active
+                                        ? "border-brand-red bg-aubergine-light font-bold text-white hover:text-white"
+                                        : "border-transparent font-semibold text-aubergine-text hover:text-white"
+                                }`}
+                            >
+                                {link.icon}
+                                {link.label}
+                            </Link>
+                        </li>
+                    );
+                })}
+            </ul>
+        </nav>
+    );
+}

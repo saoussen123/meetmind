@@ -38,9 +38,9 @@
   --color-status-imported-text: #4A4552;
   --color-status-imported-dot: #8A8492;
 
-  --color-status-processing-bg: #F1EAFB;
-  --color-status-processing-text: #5B3196;
-  --color-status-processing-dot: #6B3FA0;
+  --color-status-processing-bg: #2B2F36;
+  --color-status-processing-text: #FFFFFF;
+  --color-status-processing-dot: #FFFFFF;
 
   --color-status-review-bg: #FFF1DB;
   --color-status-review-text: #8A4B00;

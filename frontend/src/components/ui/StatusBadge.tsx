@@ -3,27 +3,27 @@ export type MeetingStatus = "uploaded" | "processing" | "to_review" | "done" | "
 
 const styles: Record<MeetingStatus, { label: string; badge: string; dot: string }> = {
     uploaded: {
-        label: "Importée",
+        label: "Uploaded",
         badge: "bg-status-imported-bg text-status-imported-text",
         dot: "bg-status-imported-dot",
     },
     processing: {
-        label: "En traitement",
+        label: "Processing",
         badge: "bg-status-processing-bg text-status-processing-text",
         dot: "bg-status-processing-dot",
     },
     to_review: {
-        label: "À valider",
+        label: "To review",
         badge: "bg-status-review-bg text-status-review-text",
         dot: "bg-status-review-dot",
     },
     done: {
-        label: "Terminée",
+        label: "Done",
         badge: "bg-status-done-bg text-status-done-text",
         dot: "bg-status-done-dot",
     },
     error: {
-        label: "Erreur",
+        label: "Error",
         badge: "bg-status-error-bg text-status-error-text",
         dot: "bg-status-error-dot",
     },
