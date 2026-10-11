@@ -1,20 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Logo from "@/components/ui/Logo";
 import LoginIllustration from "@/components/auth/LoginIllustration";
+import { API_URL, ApiError, login } from "@/lib/api";
+import { saveSession } from "@/lib/auth";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 const GOOGLE_AUTH_URL = API_URL + "/auth/google";
 
+// Errors sent back by the backend Google SSO redirect (?error=...)
+const GOOGLE_ERRORS: Record<string, string> = {
+    google_failed: "Google sign-in failed. Please try again.",
+    google_disabled: "Google sign-in is not configured yet.",
+};
+
+// Reads ?error= from the URL on the client ("" during server rendering), without useSearchParams/Suspense
+const noSubscribe = () => () => {};
+const getGoogleError = () => GOOGLE_ERRORS[new URLSearchParams(window.location.search).get("error") ?? ""] ?? "";
+const getServerGoogleError = () => "";
+
 export default function LoginPage() {
+    const router = useRouter();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submitted, setSubmitted] = useState(false);
 
-    function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
+    const googleError = useSyncExternalStore(noSubscribe, getGoogleError, getServerGoogleError);
+    // The Google error stays visible until the user submits the form
+    const displayedError = submitted ? error : error || googleError;
+
+    async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
         e.preventDefault();
+        setSubmitted(true);
 
         if (!email || !password) {
             setError("Please fill in all fields.");
@@ -22,8 +43,17 @@ export default function LoginPage() {
         }
 
         setError("");
-        // TODO (T-10): call POST /auth/login then redirect to /dashboard
-        console.log({ email, password });
+        setIsSubmitting(true);
+
+        try {
+            const session = await login(email, password);
+            saveSession(session);
+            router.push("/dashboard");
+        } catch (err) {
+            // Backend messages: "Invalid email or password", "This account uses Google sign-in"...
+            setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+            setIsSubmitting(false);
+        }
     }
 
     return (
@@ -73,14 +103,14 @@ export default function LoginPage() {
                             </Link>
                         </div>
 
-                        {error && (
+                        {displayedError && (
                             <p role="alert" className="rounded-btn bg-status-error-bg px-4 py-2.5 text-sm font-medium text-status-error-text">
-                                {error}
+                                {displayedError}
                             </p>
                         )}
 
-                        <button type="submit" className="btn-sky w-full">
-                            Sign in
+                        <button type="submit" disabled={isSubmitting} className="btn-sky w-full disabled:opacity-60">
+                            {isSubmitting ? "Signing in…" : "Sign in"}
                         </button>
                     </form>
 
