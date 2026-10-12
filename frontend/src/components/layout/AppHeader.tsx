@@ -50,7 +50,7 @@ export default function AppHeader({ userName, userRole = "Project manager", user
 
     return (
         <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 sm:px-7">
-            <Logo size="sm" />
+            <Logo size="sm" href="/" />
 
             <div className="flex items-center gap-3.5">
                 <button

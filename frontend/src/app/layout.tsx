@@ -25,7 +25,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${figtree.variable} ${jetbrains.variable}`}>
+    // scroll-smooth for the landing anchors; data-scroll-behavior keeps page navigations instant (Next 16)
+    <html lang="en" data-scroll-behavior="smooth" className={`${figtree.variable} ${jetbrains.variable} scroll-smooth`}>
       <body className="font-sans antialiased">{children}</body>
     </html>
   );

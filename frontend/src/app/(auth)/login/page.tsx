@@ -65,7 +65,7 @@ export default function LoginPage() {
             <main className="relative flex w-full max-w-[1110px] flex-wrap rounded bg-surface shadow-[0_2px_30px_rgba(0,0,0,0.06)]">
                 {/* ===== Left column: form ===== */}
                 <section className="flex flex-[1_1_420px] flex-col gap-8 p-10 sm:p-16">
-                    <Logo size="md" />
+                    <Logo size="md" href="/" />
 
                     <div className="flex flex-col gap-1.5">
                         <h1 className="text-[32px] leading-10 font-semibold text-ink">Sign in</h1>

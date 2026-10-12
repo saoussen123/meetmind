@@ -1,7 +1,10 @@
+import LogoLink from "@/components/ui/LogoLink";
 
 type LogoProps = {
     size?: "sm" | "md" | "lg";
     withText?: boolean;
+    // When set, the logo links there (e.g. "/" to go back to the landing page)
+    href?: string;
 };
 
 const sizes = {
@@ -10,10 +13,10 @@ const sizes = {
     lg: { box: 56, icon: 30, dot: 10, dotOffset: 11, text: "text-3xl" },
 };
 
-export default function Logo({ size = "md", withText = true }: LogoProps) {
+export default function Logo({ size = "md", withText = true, href }: LogoProps) {
     const s = sizes[size];
 
-    return (
+    const logo = (
         <div className="flex items-center gap-2.5">
             <div
                 className="relative flex items-center justify-center rounded-lg bg-aubergine"
@@ -46,4 +49,10 @@ export default function Logo({ size = "md", withText = true }: LogoProps) {
             )}
         </div>
     );
+
+    if (!href) {
+        return logo;
+    }
+
+    return <LogoLink href={href}>{logo}</LogoLink>;
 }

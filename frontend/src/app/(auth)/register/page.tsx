@@ -61,7 +61,7 @@ export default function RegisterPage() {
         <div className="min-h-screen bg-surface">
             {/* ===== Header ===== */}
             <header className="flex items-center justify-between border-b border-line px-5 py-4 sm:px-10">
-                <Logo size="md" />
+                <Logo size="md" href="/" />
                 <p className="text-[15px] text-muted">
                     Already have an account?{" "}
                     <Link href="/login" className="font-bold">
