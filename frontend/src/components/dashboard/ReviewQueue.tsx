@@ -2,7 +2,7 @@ import Link from "next/link";
 import CardHeader from "@/components/dashboard/CardHeader";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { formatRelativeDateTime, plural } from "@/lib/dates";
-import type { Meeting } from "@/lib/mock-meetings";
+import type { Meeting } from "@/types";
 
 export default function ReviewQueue({ meetings }: { meetings: Meeting[] }) {
     return (

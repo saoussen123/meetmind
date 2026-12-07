@@ -1,5 +1,4 @@
-import type { Meeting } from "@/lib/mock-meetings";
-import type { ApiMeeting } from "@/types";
+import type { ApiMeeting, Meeting } from "@/types";
 
 // 754 → "12:34", 3930 → "1:05:30"
 function formatDuration(totalSeconds: number): string {
@@ -16,7 +15,8 @@ export function toMeetingRow(meeting: ApiMeeting): Meeting {
         // No sequential number in the database yet: a short, stable reference from the id
         code: "MTG-" + meeting.id.slice(0, 6).toUpperCase(),
         title: meeting.title,
-        startedAt: meeting.date,
+        // Creation date until the live recording sets startedAt
+        startedAt: meeting.startedAt ?? meeting.createdAt,
         duration: meeting.durationSeconds === null ? null : formatDuration(meeting.durationSeconds),
         status: meeting.status,
         // Tasks and decisions come with the AI processing (Epics 3 and 4)

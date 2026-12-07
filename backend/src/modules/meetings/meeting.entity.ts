@@ -1,0 +1,61 @@
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+import { User } from '../users/user.entity';
+
+export const MEETING_STATUSES = [
+  'draft',
+  'recording',
+  'processing',
+  'to_review',
+  'done',
+  'error',
+] as const;
+
+export type MeetingStatus = (typeof MEETING_STATUSES)[number];
+
+@Entity('meetings')
+export class Meeting {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ type: 'varchar', length: 200 })
+  title: string;
+
+  @Column({ type: 'enum', enum: MEETING_STATUSES, default: 'draft' })
+  status: MeetingStatus;
+
+  // Set when the live recording starts / stops
+  @Column({ type: 'timestamptz', nullable: true })
+  startedAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  endedAt: Date | null;
+
+  @Column({ type: 'int', nullable: true })
+  durationSeconds: number | null;
+
+  // Owner of the meeting: every query is scoped to it
+  @ManyToOne(() => User, { nullable: false, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'createdById' })
+  createdBy?: User;
+
+  @Index()
+  @Column({ type: 'uuid' })
+  createdById: string;
+
+  // timestamptz: plain "timestamp" columns are read back in the Node process
+  // timezone and shift by the UTC offset when it differs from the database's
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ type: 'timestamptz' })
+  updatedAt: Date;
+}

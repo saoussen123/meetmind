@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import StatusBadge, { type MeetingStatus } from "@/components/ui/StatusBadge";
 import { formatNumericDate, formatShortDate } from "@/lib/dates";
-import type { Meeting } from "@/lib/mock-meetings";
+import type { Meeting } from "@/types";
 
 type Filter = "all" | Extract<MeetingStatus, "processing" | "to_review" | "done">;
 

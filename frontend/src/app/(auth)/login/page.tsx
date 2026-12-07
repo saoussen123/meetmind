@@ -147,7 +147,7 @@ export default function LoginPage() {
                             Your meetings, turned into tracked tasks
                         </h2>
                         <p className="text-[17px] leading-relaxed text-muted">
-                            Upload the recording, approve the tasks suggested by AI, and find them right in Trello.
+                            Record your meeting, approve the tasks suggested by AI, and find them right in Trello.
                         </p>
                     </div>
 
