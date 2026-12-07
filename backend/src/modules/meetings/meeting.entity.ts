@@ -21,6 +21,11 @@ export const MEETING_STATUSES = [
 
 export type MeetingStatus = (typeof MEETING_STATUSES)[number];
 
+// Spoken languages supported by the real-time transcription (ai-service)
+export const MEETING_LANGUAGES = ['en', 'fr', 'ar'] as const;
+
+export type MeetingLanguage = (typeof MEETING_LANGUAGES)[number];
+
 @Entity('meetings')
 export class Meeting {
   @PrimaryGeneratedColumn('uuid')
@@ -31,6 +36,10 @@ export class Meeting {
 
   @Column({ type: 'enum', enum: MEETING_STATUSES, default: 'draft' })
   status: MeetingStatus;
+
+  // Sent to the transcription when the recording starts
+  @Column({ type: 'enum', enum: MEETING_LANGUAGES, default: 'en' })
+  language: MeetingLanguage;
 
   // Set when the live recording starts / stops
   @Column({ type: 'timestamptz', nullable: true })

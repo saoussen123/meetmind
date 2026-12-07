@@ -1,5 +1,5 @@
 import { getToken } from "@/lib/auth";
-import type { ApiMeeting, AuthResponse, User } from "@/types";
+import type { ApiMeeting, AuthResponse, MeetingLanguage, TranscriptSegment, User } from "@/types";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -86,8 +86,13 @@ export function getMeeting(id: string): Promise<ApiMeeting> {
 }
 
 // Created as a draft
-export function createMeeting(title: string): Promise<ApiMeeting> {
-    return apiPost<ApiMeeting>("/meetings", { title });
+export function createMeeting(title: string, language: MeetingLanguage): Promise<ApiMeeting> {
+    return apiPost<ApiMeeting>("/meetings", { title, language });
+}
+
+// Final segments saved during the recording, in speaking order
+export function getTranscript(id: string): Promise<TranscriptSegment[]> {
+    return apiGet<TranscriptSegment[]>(`/meetings/${encodeURIComponent(id)}/transcript`);
 }
 
 export function updateMeeting(id: string, changes: Partial<Pick<ApiMeeting, "title" | "status">>): Promise<ApiMeeting> {

@@ -87,7 +87,9 @@ export class AuthService {
   }
 
   async validateGoogleUser(data: GoogleUserData): Promise<User> {
-    const byProvider = await this.usersService.findByProviderId(data.providerId);
+    const byProvider = await this.usersService.findByProviderId(
+      data.providerId,
+    );
     if (byProvider) {
       return byProvider;
     }
@@ -111,6 +113,23 @@ export class AuthService {
       providerId: data.providerId,
       avatarUrl: data.avatarUrl,
     });
+  }
+
+  // Shared by JwtStrategy (HTTP) and the recording gateway (WebSocket)
+  async userFromPayload(payload: JwtPayload): Promise<AuthUser | null> {
+    const user = await this.usersService.findById(payload.sub);
+    return user ? this.toAuthUser(user) : null;
+  }
+
+  // For connections that cannot go through Passport (WebSocket handshake): null when invalid
+  async verifyAccessToken(token: string): Promise<AuthUser | null> {
+    let payload: JwtPayload;
+    try {
+      payload = await this.jwtService.verifyAsync<JwtPayload>(token);
+    } catch {
+      return null; // bad signature or expired
+    }
+    return this.userFromPayload(payload);
   }
 
   signToken(user: User): Promise<string> {

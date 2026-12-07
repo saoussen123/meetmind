@@ -1,9 +1,19 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
-import { Meeting } from './meeting.entity';
+import { Meeting, MeetingStatus } from './meeting.entity';
+
+// A meeting can be recorded while it is a draft, or again after a failed recording
+const RECORDABLE_STATUSES: MeetingStatus[] = ['draft', 'error'];
+
+// Status after the recording: "processing" (extraction comes next) or "error" when nothing was saved
+export type RecordingOutcome = Extract<MeetingStatus, 'processing' | 'error'>;
 
 // Every method takes the current user's id: a meeting is only visible to its creator
 @Injectable()
@@ -37,6 +47,7 @@ export class MeetingsService {
       this.meetingsRepository.create({
         title: dto.title,
         status: 'draft',
+        language: dto.language ?? 'en',
         createdById: userId,
       }),
     );
@@ -50,6 +61,63 @@ export class MeetingsService {
     const meeting = await this.findOne(userId, id);
     if (dto.title !== undefined) meeting.title = dto.title;
     if (dto.status !== undefined) meeting.status = dto.status;
+    if (dto.language !== undefined) meeting.language = dto.language;
+    return this.meetingsRepository.save(meeting);
+  }
+
+  // ===== Live recording (used by RecordingService) =====
+
+  // Owner check + draft/error → recording. Returns the status to restore if the start fails.
+  async startRecording(
+    userId: string,
+    id: string,
+  ): Promise<{ meeting: Meeting; previousStatus: MeetingStatus }> {
+    const meeting = await this.findOne(userId, id);
+    if (!RECORDABLE_STATUSES.includes(meeting.status)) {
+      throw new ConflictException(
+        meeting.status === 'recording'
+          ? 'This meeting is already being recorded.'
+          : 'This meeting has already been recorded.',
+      );
+    }
+
+    const previousStatus = meeting.status;
+    meeting.status = 'recording';
+    meeting.startedAt = new Date();
+    meeting.endedAt = null;
+    meeting.durationSeconds = null;
+    return {
+      meeting: await this.meetingsRepository.save(meeting),
+      previousStatus,
+    };
+  }
+
+  // The transcription could not start: the meeting goes back to how it was
+  async cancelRecording(
+    id: string,
+    previousStatus: MeetingStatus,
+  ): Promise<void> {
+    await this.meetingsRepository.update(id, {
+      status: previousStatus,
+      startedAt: null,
+    });
+  }
+
+  // recording → processing | error, with endedAt and the duration
+  async finishRecording(
+    id: string,
+    outcome: RecordingOutcome,
+  ): Promise<Meeting> {
+    const meeting = await this.meetingsRepository.findOneByOrFail({ id });
+    const endedAt = new Date();
+    meeting.status = outcome;
+    meeting.endedAt = endedAt;
+    meeting.durationSeconds = meeting.startedAt
+      ? Math.max(
+          0,
+          Math.round((endedAt.getTime() - meeting.startedAt.getTime()) / 1000),
+        )
+      : null;
     return this.meetingsRepository.save(meeting);
   }
 

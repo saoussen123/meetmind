@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, createMeeting } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
+import type { MeetingLanguage } from "@/types";
 
-// Creates the meeting as a draft (POST /meetings) and opens it.
-// Only the title is saved for now: date, language and participants are not stored by the backend yet,
-// and the live recording comes in a later branch.
+// Creates the meeting as a draft (POST /meetings) with its spoken language, then opens
+// /meetings/[id] where the live recording starts.
+// Date and participants are not stored by the backend yet.
 
-const LANGUAGES = [
+const LANGUAGES: { value: MeetingLanguage; label: string }[] = [
     { value: "fr", label: "French" },
     { value: "en", label: "English" },
     { value: "ar", label: "Arabic" },
@@ -29,7 +30,7 @@ export default function NewMeetingPage() {
     const [error, setError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [date, setDate] = useState("");
-    const [language, setLanguage] = useState("fr");
+    const [language, setLanguage] = useState<MeetingLanguage>("fr");
     const [participants, setParticipants] = useState<string[]>([]);
     const [participantInput, setParticipantInput] = useState("");
 
@@ -60,7 +61,7 @@ export default function NewMeetingPage() {
         setError("");
         setIsSubmitting(true);
         try {
-            const meeting = await createMeeting(title.trim());
+            const meeting = await createMeeting(title.trim(), language);
             router.push(`/meetings/${meeting.id}`);
         } catch (err) {
             if (err instanceof ApiError && err.status === 401) {
@@ -114,7 +115,7 @@ export default function NewMeetingPage() {
                             </div>
                             <div className="flex flex-col gap-2">
                                 <label htmlFor="language" className="label">Spoken language</label>
-                                <select id="language" value={language} onChange={(e) => setLanguage(e.target.value)} className="input">
+                                <select id="language" value={language} onChange={(e) => setLanguage(e.target.value as MeetingLanguage)} className="input">
                                     {LANGUAGES.map((lang) => (
                                         <option key={lang.value} value={lang.value}>
                                             {lang.label}
@@ -164,13 +165,10 @@ export default function NewMeetingPage() {
                                 </svg>
                             </span>
                             <p className="text-[17px] font-bold text-ink">Record your meeting</p>
-                            {/* The live recording is wired in a later branch */}
-                            <button type="button" disabled aria-describedby="recording-hint" className="btn-outline cursor-not-allowed opacity-60 hover:bg-surface">
-                                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-brand-red" />
-                                Start recording
-                            </button>
-                            <p id="recording-hint" className="text-sm text-muted">
-                                Coming soon: create the meeting first, recording will be available here.
+                            {/* The recorder lives on /meetings/[id]: the meeting must exist first */}
+                            <p className="max-w-[420px] text-sm text-muted">
+                                Create the meeting: the next page lets you start recording, with the transcript appearing live in the
+                                language chosen above.
                             </p>
                         </div>
                     </section>

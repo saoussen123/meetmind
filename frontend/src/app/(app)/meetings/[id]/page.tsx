@@ -3,11 +3,14 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import LiveTranscript from "@/components/meetings/LiveTranscript";
+import Recorder from "@/components/meetings/Recorder";
 import StatusBadge from "@/components/ui/StatusBadge";
-import { ApiError, getMeeting } from "@/lib/api";
+import { ApiError, getMeeting, getTranscript } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { formatRelativeDateTime } from "@/lib/dates";
-import type { ApiMeeting } from "@/types";
+import { formatDuration } from "@/lib/meetings";
+import type { ApiMeeting, MeetingLanguage, TranscriptSegment } from "@/types";
 
 type LoadState =
     | { status: "loading" }
@@ -29,6 +32,8 @@ function MeetingDetails() {
     const { id } = useParams<{ id: string }>();
     const [state, setState] = useState<LoadState>({ status: "loading" });
     const [attempt, setAttempt] = useState(0);
+    // Why the last recording stopped on its own (shown above the recorder / transcript)
+    const [notice, setNotice] = useState("");
 
     useEffect(() => {
         let cancelled = false;
@@ -101,15 +106,105 @@ function MeetingDetails() {
     }
 
     const { meeting } = state;
+    const recordable = meeting.status === "draft" || meeting.status === "error";
 
     return (
-        <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-3">
-                <h1 className="page-title">{meeting.title}</h1>
-                <StatusBadge status={meeting.status} />
+        <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-3">
+                    <h1 className="page-title">{meeting.title}</h1>
+                    <StatusBadge status={meeting.status} />
+                </div>
+                <p className="page-subtitle">
+                    Created {formatRelativeDateTime(meeting.createdAt)} · {LANGUAGE_LABELS[meeting.language]}
+                    {meeting.durationSeconds !== null && (
+                        <>
+                            {" · "}
+                            <span className="font-mono text-[15px]">{formatDuration(meeting.durationSeconds)}</span>
+                        </>
+                    )}
+                </p>
             </div>
-            <p className="page-subtitle">Created {formatRelativeDateTime(meeting.createdAt)}</p>
+
+            {notice && (
+                <p role="alert" className="rounded-btn bg-status-error-bg px-4 py-2.5 text-sm font-medium text-status-error-text">
+                    {notice}
+                </p>
+            )}
+
+            {recordable && (
+                <>
+                    {meeting.status === "error" && !notice && (
+                        <p className="text-[15px] text-muted">The previous recording failed before anything was transcribed. You can record again.</p>
+                    )}
+                    <Recorder
+                        meeting={meeting}
+                        onEnded={({ error }) => {
+                            setNotice(error ?? "");
+                            setAttempt((n) => n + 1); // reload: new status, duration, transcript
+                        }}
+                    />
+                </>
+            )}
+
+            {meeting.status === "recording" && (
+                <div className="card px-5 py-8 text-center">
+                    <p className="text-[15px] text-muted">This meeting is being recorded in another tab or window.</p>
+                </div>
+            )}
+
+            {!recordable && meeting.status !== "recording" && <SavedTranscript meeting={meeting} reloadKey={attempt} />}
         </div>
+    );
+}
+
+const LANGUAGE_LABELS: Record<MeetingLanguage, string> = { en: "English", fr: "French", ar: "Arabic" };
+
+// The final segments saved during the recording (GET /meetings/:id/transcript)
+function SavedTranscript({ meeting, reloadKey }: { meeting: ApiMeeting; reloadKey: number }) {
+    const [segments, setSegments] = useState<TranscriptSegment[] | null>(null);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        let cancelled = false;
+        getTranscript(meeting.id)
+            .then((result) => {
+                if (!cancelled) setSegments(result);
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) setError(err instanceof ApiError ? err.message : "The transcript could not be loaded.");
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [meeting.id, reloadKey]);
+
+    return (
+        <section aria-labelledby="transcript-title" className="card flex flex-col gap-4 p-6 sm:p-7">
+            <div className="flex flex-col gap-1">
+                <h2 id="transcript-title" className="text-lg font-bold text-ink">
+                    Transcript
+                </h2>
+                {meeting.status === "processing" && (
+                    <p className="text-sm text-muted">The summary, decisions and tasks will appear here once the transcript is analysed.</p>
+                )}
+            </div>
+
+            {error ? (
+                <p role="alert" className="text-[15px] font-medium text-status-error-text">
+                    {error}
+                </p>
+            ) : segments === null ? (
+                <p role="status" className="text-[15px] text-muted">
+                    Loading the transcript…
+                </p>
+            ) : (
+                <LiveTranscript
+                    lines={segments.map((s) => ({ key: s.id, speaker: s.speaker, text: s.text, startTime: s.startTime }))}
+                    emptyText="Nothing was transcribed during this recording."
+                />
+            )}
+        </section>
     );
 }
 
