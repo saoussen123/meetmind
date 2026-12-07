@@ -1,5 +1,5 @@
 import { getToken } from "@/lib/auth";
-import type { ApiMeeting, AuthResponse, DashboardSummary, MeetingLanguage, TranscriptSegment, User } from "@/types";
+import type { ApiMeeting, AuthResponse, DashboardSummary, MeetingInput, TranscriptSegment, User } from "@/types";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -87,8 +87,8 @@ export function getMeeting(id: string): Promise<ApiMeeting> {
 }
 
 // Created as a draft
-export function createMeeting(title: string, language: MeetingLanguage): Promise<ApiMeeting> {
-    return apiPost<ApiMeeting>("/meetings", { title, language });
+export function createMeeting(input: MeetingInput): Promise<ApiMeeting> {
+    return apiPost<ApiMeeting>("/meetings", input);
 }
 
 // Final segments saved during the recording, in speaking order
@@ -96,10 +96,12 @@ export function getTranscript(id: string): Promise<TranscriptSegment[]> {
     return apiGet<TranscriptSegment[]>(`/meetings/${encodeURIComponent(id)}/transcript`);
 }
 
-export function updateMeeting(id: string, changes: Partial<Pick<ApiMeeting, "title" | "status">>): Promise<ApiMeeting> {
+// 400 when the language changes after the recording started
+export function updateMeeting(id: string, changes: Partial<MeetingInput>): Promise<ApiMeeting> {
     return apiPatch<ApiMeeting>(`/meetings/${encodeURIComponent(id)}`, changes);
 }
 
+// Its transcript is deleted too · 409 while the meeting is being recorded
 export function deleteMeeting(id: string): Promise<void> {
     return apiDelete(`/meetings/${encodeURIComponent(id)}`);
 }

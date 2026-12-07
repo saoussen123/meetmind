@@ -41,6 +41,14 @@ export class Meeting {
   @Column({ type: 'enum', enum: MEETING_LANGUAGES, default: 'en' })
   language: MeetingLanguage;
 
+  // Planned day chosen by the user ("YYYY-MM-DD"), independent of the recording
+  @Column({ type: 'date', nullable: true })
+  meetingDate: string | null;
+
+  // Names or emails typed by the user
+  @Column({ type: 'text', array: true, default: () => "'{}'" })
+  participants: string[];
+
   // Set when the live recording starts / stops
   @Column({ type: 'timestamptz', nullable: true })
   startedAt: Date | null;

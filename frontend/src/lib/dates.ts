@@ -30,11 +30,12 @@ export function formatShortDate(value: string): string {
     return parseDate(value).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-// "Today, 10:30" · "Yesterday, 15:00" · "Oct 9, 14:00"
+// "Today, 10:30" · "Yesterday, 15:00" · "Oct 9, 14:00" · a date without time ("2026-10-09"): "Oct 9"
 export function formatRelativeDateTime(value: string, now = new Date()): string {
-    const time = parseDate(value).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     const days = daysFromToday(value, now);
     const day = days === 0 ? "Today" : days === -1 ? "Yesterday" : formatShortDate(value);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return day;
+    const time = parseDate(value).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     return `${day}, ${time}`;
 }
 

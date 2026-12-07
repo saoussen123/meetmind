@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -48,6 +49,8 @@ export class MeetingsService {
         title: dto.title,
         status: 'draft',
         language: dto.language ?? 'en',
+        meetingDate: dto.meetingDate ?? null,
+        participants: dto.participants ?? [],
         createdById: userId,
       }),
     );
@@ -59,9 +62,21 @@ export class MeetingsService {
     dto: UpdateMeetingDto,
   ): Promise<Meeting> {
     const meeting = await this.findOne(userId, id);
+    // The language is sent to the transcription when the recording starts:
+    // changing it afterwards would not match the saved transcript
+    if (
+      dto.language !== undefined &&
+      dto.language !== meeting.language &&
+      meeting.status !== 'draft'
+    ) {
+      throw new BadRequestException(
+        'The language can only be changed before the recording starts.',
+      );
+    }
     if (dto.title !== undefined) meeting.title = dto.title;
-    if (dto.status !== undefined) meeting.status = dto.status;
     if (dto.language !== undefined) meeting.language = dto.language;
+    if (dto.meetingDate !== undefined) meeting.meetingDate = dto.meetingDate;
+    if (dto.participants !== undefined) meeting.participants = dto.participants;
     return this.meetingsRepository.save(meeting);
   }
 
@@ -121,8 +136,14 @@ export class MeetingsService {
     return this.meetingsRepository.save(meeting);
   }
 
+  // The transcript segments go with it (ON DELETE CASCADE)
   async remove(userId: string, id: string): Promise<void> {
     const meeting = await this.findOne(userId, id);
+    if (meeting.status === 'recording') {
+      throw new ConflictException(
+        'This meeting is being recorded. Stop the recording before deleting it.',
+      );
+    }
     await this.meetingsRepository.remove(meeting);
   }
 }

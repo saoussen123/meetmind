@@ -24,6 +24,8 @@ export type ApiMeeting = {
     title: string;
     status: MeetingStatus;
     language: MeetingLanguage;
+    meetingDate: string | null; // "YYYY-MM-DD", the planned day chosen by the user
+    participants: string[]; // names or emails
     startedAt: string | null; // ISO date-time, set when the recording starts
     endedAt: string | null;
     durationSeconds: number | null;
@@ -53,12 +55,21 @@ export type LiveTranscriptEvent = {
     id?: string; // set on finals, once saved
 };
 
+// What the create / edit forms send (POST /meetings, PATCH /meetings/:id).
+// The status is never sent: it follows the recording and the review.
+export type MeetingInput = {
+    title: string;
+    language: MeetingLanguage;
+    meetingDate: string | null;
+    participants: string[];
+};
+
 // A row of MeetingsTable and of the dashboard lists (built by lib/meetings.ts → toMeetingRow)
 export type Meeting = {
     id: string;
     code: string;
     title: string;
-    startedAt: string; // date-time shown in the lists (creation date until the recording starts)
+    startedAt: string; // date shown in the lists (lib/meetings.ts → meetingDisplayDate)
     duration: string | null; // null until the recording is processed
     status: MeetingStatus;
     tasksLabel: string | null;
