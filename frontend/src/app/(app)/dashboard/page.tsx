@@ -1,15 +1,21 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import RecentMeetings from "@/components/dashboard/RecentMeetings";
 import ReviewQueue from "@/components/dashboard/ReviewQueue";
 import TrelloActivity from "@/components/dashboard/TrelloActivity";
 import UpcomingDeadlines from "@/components/dashboard/UpcomingDeadlines";
 import { useCurrentUser } from "@/components/layout/AuthGuard";
 import StatCard from "@/components/meetings/StatCard";
-import { daysFromToday, greeting, plural } from "@/lib/dates";
-import { mockDashboardSummary, mockTasks, mockTrelloBoard, mockTrelloCards } from "@/lib/mock-dashboard";
-import { meetingsToReview, mockMeetings } from "@/lib/mock-meetings";
+import { ApiError, getDashboardSummary } from "@/lib/api";
+import { clearSession } from "@/lib/auth";
+import { greeting, plural } from "@/lib/dates";
+import { toMeetingRow } from "@/lib/meetings";
+import type { DashboardSummary } from "@/types";
+
+type LoadState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; summary: DashboardSummary };
 
 const iconProps = {
     width: 16,
@@ -22,22 +28,61 @@ const iconProps = {
     strokeLinejoin: "round",
 } as const;
 
+// Tasks and Trello have no backend yet
+const NO_TASKS_HINT = "Available after task extraction";
+
+// "+2 vs last month" · "−1 vs last month" · "same as last month"
+function monthComparison(thisMonth: number, lastMonth: number): string {
+    const delta = thisMonth - lastMonth;
+    if (delta === 0) return "same as last month";
+    return `${delta > 0 ? "+" : "−"}${Math.abs(delta)} vs last month`;
+}
+
+// "No meetings waiting for your review" · "1 meeting is waiting…" · "3 meetings are waiting…"
+function reviewSubtitle(count: number): React.ReactNode {
+    if (count === 0) return "No meetings waiting for your review";
+    return (
+        <>
+            <strong className="font-bold text-ink">{plural(count, "meeting")}</strong> {count === 1 ? "is" : "are"} waiting for your review
+        </>
+    );
+}
+
 export default function DashboardPage() {
+    const router = useRouter();
     const user = useCurrentUser();
     const firstName = user.firstName || user.email.split("@")[0];
+    const [state, setState] = useState<LoadState>({ status: "loading" });
+    const [attempt, setAttempt] = useState(0);
 
-    // Everything below is computed from the mock data
-    const reviewCount = meetingsToReview.length;
-    const tasksToValidate = meetingsToReview.reduce((sum, m) => sum + (m.taskCount ?? 0), 0);
-    const openTasks = mockTasks
-        .filter((task) => task.status !== "done")
-        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-    const dueThisWeek = openTasks.filter((task) => daysFromToday(task.dueDate) <= 7).length;
-    const overdueTasks = openTasks.filter((task) => daysFromToday(task.dueDate) < 0).length;
-    const trelloCards = [...mockTrelloCards].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const { meetingsThisMonth, meetingsLastMonth, tasksInProgress } = mockDashboardSummary;
-    const monthDelta = meetingsThisMonth - meetingsLastMonth;
-    const recentMeetings = mockMeetings.slice(0, 5);
+    // Fetched on every visit, so a meeting recorded a moment ago is already counted
+    useEffect(() => {
+        let cancelled = false;
+
+        getDashboardSummary()
+            .then((summary) => {
+                if (!cancelled) setState({ status: "ready", summary });
+            })
+            .catch((error: unknown) => {
+                if (cancelled) return;
+                // Expired session: same behaviour as AuthGuard
+                if (error instanceof ApiError && error.status === 401) {
+                    clearSession();
+                    router.replace("/login");
+                    return;
+                }
+                setState({
+                    status: "error",
+                    message: error instanceof ApiError ? error.message : "Something went wrong. Please try again.",
+                });
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [router, attempt]);
+
+    const summary = state.status === "ready" ? state.summary : null;
 
     return (
         <div className="flex flex-col gap-6">
@@ -47,11 +92,7 @@ export default function DashboardPage() {
                     <h1 className="page-title">
                         {greeting()}, {firstName}
                     </h1>
-                    <p className="page-subtitle">
-                        <strong className="font-bold text-ink">{plural(reviewCount, "meeting")}</strong>{" "}
-                        {reviewCount === 1 ? "is" : "are"} waiting for your review · {plural(dueThisWeek, "task")}{" "}
-                        {dueThisWeek === 1 ? "is" : "are"} due this week
-                    </p>
+                    <p className="page-subtitle">{summary ? reviewSubtitle(summary.toReviewCount) : " " /* keeps the line height while loading */}</p>
                 </div>
 
                 <Link href="/meetings/new" className="btn-primary text-white hover:text-white">
@@ -62,67 +103,95 @@ export default function DashboardPage() {
                 </Link>
             </div>
 
-            {/* ===== Stats ===== */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <StatCard
-                    label="Meetings this month"
-                    value={meetingsThisMonth}
-                    hint={`${monthDelta >= 0 ? "+" : ""}${monthDelta} vs last month`}
-                    icon={
-                        <svg {...iconProps}>
-                            <rect x="9" y="3" width="6" height="11" rx="3" />
-                            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-                        </svg>
-                    }
-                />
-                <StatCard
-                    label="Tasks to validate"
-                    value={tasksToValidate}
-                    hint={`in ${plural(reviewCount, "meeting")}`}
-                    iconClassName="bg-status-review-bg text-status-review-dot"
-                    icon={
-                        <svg {...iconProps}>
-                            <path d="M5 12l5 5L20 7" />
-                        </svg>
-                    }
-                />
-                <StatCard
-                    label="Tasks in progress"
-                    value={tasksInProgress}
-                    hint="synced to Trello"
-                    iconClassName="bg-sky-soft text-sky"
-                    icon={
-                        <svg {...iconProps}>
-                            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                            <path d="M21 3v6h-6" />
-                        </svg>
-                    }
-                />
-                <StatCard
-                    label="Overdue tasks"
-                    value={overdueTasks}
-                    hint="past their due date"
-                    iconClassName="bg-status-error-bg text-status-error-text"
-                    icon={
-                        <svg {...iconProps}>
-                            <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-                            <path d="M12 9v4M12 17h.01" />
-                        </svg>
-                    }
-                />
-            </div>
+            {state.status === "loading" && (
+                <div className="card px-5 py-10 text-center">
+                    <p role="status" className="text-[15px] text-muted">
+                        Loading your dashboard…
+                    </p>
+                </div>
+            )}
 
-            {/* ===== Two columns (stacked under 1024px) ===== */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                <div className="flex min-w-0 flex-col gap-6">
-                    <ReviewQueue meetings={meetingsToReview} />
-                    <RecentMeetings meetings={recentMeetings} />
+            {state.status === "error" && (
+                <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                    <p className="text-[15px] font-medium text-status-error-text">{state.message}</p>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setState({ status: "loading" });
+                            setAttempt((n) => n + 1);
+                        }}
+                        className="btn-outline"
+                    >
+                        Retry
+                    </button>
                 </div>
-                <div className="flex min-w-0 flex-col gap-6">
-                    <UpcomingDeadlines tasks={openTasks} />
-                    <TrelloActivity board={mockTrelloBoard} cards={trelloCards} meetings={mockMeetings} />
-                </div>
-            </div>
+            )}
+
+            {summary && (
+                <>
+                    {/* ===== Stats ===== */}
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <StatCard
+                            label="Meetings this month"
+                            value={summary.meetingsThisMonth}
+                            hint={monthComparison(summary.meetingsThisMonth, summary.meetingsLastMonth)}
+                            icon={
+                                <svg {...iconProps}>
+                                    <rect x="9" y="3" width="6" height="11" rx="3" />
+                                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                                </svg>
+                            }
+                        />
+                        <StatCard
+                            label="Tasks to validate"
+                            value="—"
+                            hint={NO_TASKS_HINT}
+                            iconClassName="bg-status-review-bg text-status-review-dot"
+                            icon={
+                                <svg {...iconProps}>
+                                    <path d="M5 12l5 5L20 7" />
+                                </svg>
+                            }
+                        />
+                        <StatCard
+                            label="Tasks in progress"
+                            value="—"
+                            hint={NO_TASKS_HINT}
+                            iconClassName="bg-sky-soft text-sky"
+                            icon={
+                                <svg {...iconProps}>
+                                    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                                    <path d="M21 3v6h-6" />
+                                </svg>
+                            }
+                        />
+                        <StatCard
+                            label="Overdue tasks"
+                            value="—"
+                            hint={NO_TASKS_HINT}
+                            iconClassName="bg-status-error-bg text-status-error-text"
+                            icon={
+                                <svg {...iconProps}>
+                                    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+                                    <path d="M12 9v4M12 17h.01" />
+                                </svg>
+                            }
+                        />
+                    </div>
+
+                    {/* ===== Two columns (stacked under 1024px) ===== */}
+                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                        <div className="flex min-w-0 flex-col gap-6">
+                            <ReviewQueue meetings={summary.needsReview.map(toMeetingRow)} count={summary.toReviewCount} />
+                            <RecentMeetings meetings={summary.recentMeetings.map(toMeetingRow)} />
+                        </div>
+                        <div className="flex min-w-0 flex-col gap-6">
+                            <UpcomingDeadlines />
+                            <TrelloActivity />
+                        </div>
+                    </div>
+                </>
+            )}
         </div>
     );
 }

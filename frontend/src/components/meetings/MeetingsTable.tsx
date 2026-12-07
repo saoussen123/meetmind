@@ -16,7 +16,7 @@ const filters: { value: Filter; label: string }[] = [
 ];
 
 type MeetingsTableProps = {
-    // Real rows on /meetings (lib/meetings.ts → toMeetingRow), mock rows on the dashboard for now
+    // Rows from lib/meetings.ts → toMeetingRow (/meetings and the dashboard)
     meetings: Meeting[];
     // "compact": plain table for the dashboard (no card, toolbar, codes, actions or footer)
     variant?: "full" | "compact";
@@ -175,7 +175,11 @@ function CompactTable({ meetings }: { meetings: Meeting[] }) {
                     ) : (
                         meetings.map((m) => (
                             <tr key={m.id} className="border-b border-line last:border-b-0">
-                                <td className="px-6 py-4 text-[15px] font-bold text-ink">{m.title}</td>
+                                <td className="px-6 py-4 text-[15px] font-bold">
+                                    <Link href={`/meetings/${m.id}`} className="text-ink no-underline hover:text-ink hover:underline">
+                                        {m.title}
+                                    </Link>
+                                </td>
                                 <td className="px-6 py-4 text-[15px] whitespace-nowrap text-ink">{formatShortDate(m.startedAt)}</td>
                                 <td className="px-6 py-4 font-mono text-[13px] text-ink">{m.duration ?? muted}</td>
                                 <td className="px-6 py-4 text-[15px] text-ink">{m.taskCount ?? muted}</td>

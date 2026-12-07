@@ -53,7 +53,7 @@ export type LiveTranscriptEvent = {
     id?: string; // set on finals, once saved
 };
 
-// A row of MeetingsTable (built by lib/meetings.ts → toMeetingRow, or mock rows on the dashboard)
+// A row of MeetingsTable and of the dashboard lists (built by lib/meetings.ts → toMeetingRow)
 export type Meeting = {
     id: string;
     code: string;
@@ -67,42 +67,12 @@ export type Meeting = {
     action: "review" | "open";
 };
 
-// Dashboard shapes (mock data in lib/mock-dashboard.ts until the meetings/tasks backend exists)
-
-export type TaskStatus = "todo" | "doing" | "done";
-
-// A task validated by the user (extracted from a meeting)
-export type Task = {
-    id: string;
-    title: string;
-    assignee: string;
-    dueDate: string; // YYYY-MM-DD
-    status: TaskStatus;
-    meetingId: string;
-    syncedToTrello: boolean;
-};
-
-export type TrelloList = "To Do" | "Doing" | "Done";
-
-// A card created on the Trello board when validated tasks are sent
-export type TrelloCard = {
-    id: string;
-    title: string;
-    list: TrelloList;
-    meetingId: string;
-    createdAt: string; // local date-time
-    url: string;
-};
-
-export type TrelloBoard = {
-    name: string;
-    url: string;
-    connected: boolean;
-};
-
-// Aggregates the UI does not list item by item (future GET /dashboard/summary)
+// GET /dashboard/summary (backend/src/modules/dashboard/dashboard.service.ts).
+// Tasks and Trello have no backend yet: the dashboard shows placeholders for them.
 export type DashboardSummary = {
-    meetingsThisMonth: number;
+    meetingsThisMonth: number; // created this calendar month
     meetingsLastMonth: number;
-    tasksInProgress: number;
+    toReviewCount: number;
+    needsReview: ApiMeeting[]; // status to_review, newest first, max 5
+    recentMeetings: ApiMeeting[]; // any status, newest first, max 5
 };

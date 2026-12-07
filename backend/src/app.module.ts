@@ -9,6 +9,7 @@ import { TasksModule } from './modules/tasks/tasks.module';
 import { TrelloModule } from './modules/trello/trello.module';
 import { AiClientModule } from './modules/ai-client/ai-client.module';
 import { RecordingModule } from './modules/recording/recording.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { RecordingModule } from './modules/recording/recording.module';
     TrelloModule,
     AiClientModule,
     RecordingModule,
+    DashboardModule,
   ],
 })
 export class AppModule {}

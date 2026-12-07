@@ -1,6 +1,6 @@
 type StatCardProps = {
     label: string;
-    value: number;
+    value: number | string; // "—" when the data does not exist yet
     valueClassName?: string;
     // Optional extras (dashboard); without them the card renders exactly as on the Meetings page
     icon?: React.ReactNode;
