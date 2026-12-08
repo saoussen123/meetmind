@@ -3,14 +3,16 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import DeleteMeetingModal from "@/components/meetings/DeleteMeetingModal";
+import EditMeetingModal from "@/components/meetings/EditMeetingModal";
 import LiveTranscript from "@/components/meetings/LiveTranscript";
 import Recorder from "@/components/meetings/Recorder";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { ApiError, getMeeting, getTranscript } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { formatRelativeDateTime } from "@/lib/dates";
-import { formatDuration } from "@/lib/meetings";
-import type { ApiMeeting, MeetingLanguage, TranscriptSegment } from "@/types";
+import { formatRelativeDateTime, formatShortDate, plural } from "@/lib/dates";
+import { formatDuration, languageLabel, notifyMeetingsChanged } from "@/lib/meetings";
+import type { ApiMeeting, TranscriptSegment } from "@/types";
 
 type LoadState =
     | { status: "loading" }
@@ -34,6 +36,8 @@ function MeetingDetails() {
     const [attempt, setAttempt] = useState(0);
     // Why the last recording stopped on its own (shown above the recorder / transcript)
     const [notice, setNotice] = useState("");
+    const [modal, setModal] = useState<"edit" | "delete" | null>(null);
+    const [saved, setSaved] = useState(false); // "Meeting updated." after an edit
 
     useEffect(() => {
         let cancelled = false;
@@ -64,6 +68,18 @@ function MeetingDetails() {
             cancelled = true;
         };
     }, [id, router, attempt]);
+
+    useEffect(() => {
+        if (!saved) return;
+        const timer = setTimeout(() => setSaved(false), 4000);
+        return () => clearTimeout(timer);
+    }, [saved]);
+
+    // Expired session during an edit / delete
+    function logout() {
+        clearSession();
+        router.replace("/login");
+    }
 
     if (state.status === "loading") {
         return (
@@ -107,24 +123,43 @@ function MeetingDetails() {
 
     const { meeting } = state;
     const recordable = meeting.status === "draft" || meeting.status === "error";
+    const participants = meeting.participants ?? []; // absent from a backend that predates the column
 
     return (
         <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-2">
-                <div className="flex flex-wrap items-center gap-3">
-                    <h1 className="page-title">{meeting.title}</h1>
-                    <StatusBadge status={meeting.status} />
+            <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <h1 className="page-title">{meeting.title}</h1>
+                        <StatusBadge status={meeting.status} />
+                    </div>
+                    <p className="page-subtitle">
+                        {meeting.meetingDate && <>{formatShortDate(meeting.meetingDate)} · </>}
+                        Created {formatRelativeDateTime(meeting.createdAt)} · {languageLabel(meeting.language)}
+                        {meeting.durationSeconds !== null && (
+                            <>
+                                {" · "}
+                                <span className="font-mono text-[15px]">{formatDuration(meeting.durationSeconds)}</span>
+                            </>
+                        )}
+                        {participants.length > 0 && <> · {plural(participants.length, "participant")}</>}
+                    </p>
+                    {participants.length > 0 && <p className="text-sm text-muted">{participants.join(", ")}</p>}
                 </div>
-                <p className="page-subtitle">
-                    Created {formatRelativeDateTime(meeting.createdAt)} · {LANGUAGE_LABELS[meeting.language]}
-                    {meeting.durationSeconds !== null && (
-                        <>
-                            {" · "}
-                            <span className="font-mono text-[15px]">{formatDuration(meeting.durationSeconds)}</span>
-                        </>
-                    )}
-                </p>
+
+                <div className="flex shrink-0 gap-3">
+                    <button type="button" onClick={() => setModal("edit")} className="btn-outline">
+                        Edit
+                    </button>
+                    <button type="button" onClick={() => setModal("delete")} className="btn-outline border-status-error-text text-status-error-text hover:bg-status-error-bg">
+                        Delete
+                    </button>
+                </div>
             </div>
+
+            <p role="status" className={saved ? "rounded-btn bg-status-done-bg px-4 py-2.5 text-sm font-medium text-status-done-text" : "sr-only"}>
+                {saved ? "Meeting updated." : ""}
+            </p>
 
             {notice && (
                 <p role="alert" className="rounded-btn bg-status-error-bg px-4 py-2.5 text-sm font-medium text-status-error-text">
@@ -154,11 +189,30 @@ function MeetingDetails() {
             )}
 
             {!recordable && meeting.status !== "recording" && <SavedTranscript meeting={meeting} reloadKey={attempt} />}
+
+            <EditMeetingModal
+                meeting={modal === "edit" ? meeting : null}
+                onClose={() => setModal(null)}
+                onUnauthorized={logout}
+                onSaved={(updated) => {
+                    setModal(null);
+                    setState({ status: "ready", meeting: updated });
+                    setSaved(true);
+                    notifyMeetingsChanged();
+                }}
+            />
+            <DeleteMeetingModal
+                meeting={modal === "delete" ? meeting : null}
+                onClose={() => setModal(null)}
+                onUnauthorized={logout}
+                onDeleted={() => {
+                    notifyMeetingsChanged();
+                    router.replace("/meetings");
+                }}
+            />
         </div>
     );
 }
-
-const LANGUAGE_LABELS: Record<MeetingLanguage, string> = { en: "English", fr: "French", ar: "Arabic" };
 
 // The final segments saved during the recording (GET /meetings/:id/transcript)
 function SavedTranscript({ meeting, reloadKey }: { meeting: ApiMeeting; reloadKey: number }) {

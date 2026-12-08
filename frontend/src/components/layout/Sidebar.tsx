@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getDashboardSummary } from "@/lib/api";
+import { onMeetingsChanged } from "@/lib/meetings";
 
 const iconProps = {
     "aria-hidden": true,
@@ -65,9 +66,13 @@ const links = [
 export default function Sidebar() {
     const pathname = usePathname();
     const [toReviewCount, setToReviewCount] = useState(0);
+    // Bumped when a meeting is edited or deleted on the current page
+    const [changes, setChanges] = useState(0);
+
+    useEffect(() => onMeetingsChanged(() => setChanges((n) => n + 1)), []);
 
     // Meetings waiting for review (same count as the dashboard), re-read on each navigation so the badge follows
-    // the changes made on other pages. On error the badge is simply hidden
+    // the changes made on other pages (and after an edit / delete). On error the badge is simply hidden
     // (AuthGuard and the pages already handle an expired session).
     useEffect(() => {
         let cancelled = false;
@@ -81,7 +86,7 @@ export default function Sidebar() {
         return () => {
             cancelled = true;
         };
-    }, [pathname]);
+    }, [pathname, changes]);
 
     // Red count badge on the Meetings item
     const badges: Record<string, number> = { "/meetings": toReviewCount };

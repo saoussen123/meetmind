@@ -1,8 +1,17 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { getMetadataArgsStorage } from 'typeorm';
+import { UpdateMeetingDto } from './dto/update-meeting.dto';
 import { Meeting } from './meeting.entity';
 import { MeetingsService } from './meetings.service';
+import { TranscriptSegment } from './transcript-segment.entity';
 
 describe('MeetingsService', () => {
   let meetingsService: MeetingsService;
@@ -55,6 +64,8 @@ describe('MeetingsService', () => {
       title: 'Weekly sync',
       status: 'draft',
       language: 'en',
+      meetingDate: null,
+      participants: [],
       createdById: ME,
     });
     expect(result).toEqual({
@@ -62,6 +73,8 @@ describe('MeetingsService', () => {
       title: 'Weekly sync',
       status: 'draft',
       language: 'en',
+      meetingDate: null,
+      participants: [],
       createdById: ME,
     });
   });
@@ -71,6 +84,21 @@ describe('MeetingsService', () => {
 
     expect(repository.create).toHaveBeenCalledWith(
       expect.objectContaining({ language: 'fr' }),
+    );
+  });
+
+  it('saves the date and the participants chosen at creation', async () => {
+    await meetingsService.create(ME, {
+      title: 'Planning',
+      meetingDate: '2026-12-10',
+      participants: ['feriel@example.com', 'Saoussen'],
+    });
+
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        meetingDate: '2026-12-10',
+        participants: ['feriel@example.com', 'Saoussen'],
+      }),
     );
   });
 
@@ -109,7 +137,7 @@ describe('MeetingsService', () => {
 
     it('is a 404 on update and nothing is saved', async () => {
       await expect(
-        meetingsService.update('other-user', 'meeting-id', { status: 'done' }),
+        meetingsService.update('other-user', 'meeting-id', { title: 'New' }),
       ).rejects.toThrow(NotFoundException);
       expect(repository.save).not.toHaveBeenCalled();
     });
@@ -122,24 +150,150 @@ describe('MeetingsService', () => {
     });
   });
 
-  it('updates only the fields that are sent', async () => {
-    repository.findOneBy.mockResolvedValue(meeting());
+  describe('update', () => {
+    it('updates only the fields that are sent', async () => {
+      repository.findOneBy.mockResolvedValue(
+        meeting({ meetingDate: '2026-12-01', participants: ['A'] }),
+      );
 
-    const result = await meetingsService.update(ME, 'meeting-id', {
-      status: 'to_review',
+      const result = await meetingsService.update(ME, 'meeting-id', {
+        title: 'Sprint review',
+      });
+
+      expect(result.title).toBe('Sprint review');
+      expect(result.meetingDate).toBe('2026-12-01');
+      expect(result.participants).toEqual(['A']);
+      expect(result.status).toBe('draft');
     });
 
-    expect(result.title).toBe('Sprint planning');
-    expect(result.status).toBe('to_review');
+    it('updates the date and the participants, and null clears the date', async () => {
+      repository.findOneBy.mockResolvedValue(
+        meeting({ meetingDate: '2026-12-01', participants: [] }),
+      );
+
+      const result = await meetingsService.update(ME, 'meeting-id', {
+        meetingDate: null,
+        participants: ['Feriel', 'Saoussen'],
+      });
+
+      expect(result.meetingDate).toBeNull();
+      expect(result.participants).toEqual(['Feriel', 'Saoussen']);
+    });
+
+    it('changes the language of a draft', async () => {
+      repository.findOneBy.mockResolvedValue(meeting({ language: 'en' }));
+
+      const result = await meetingsService.update(ME, 'meeting-id', {
+        language: 'fr',
+      });
+
+      expect(result.language).toBe('fr');
+    });
+
+    it.each(['recording', 'processing', 'to_review', 'done', 'error'] as const)(
+      'refuses to change the language of a %s meeting (400) and saves nothing',
+      async (status) => {
+        repository.findOneBy.mockResolvedValue(
+          meeting({ status, language: 'en' }),
+        );
+
+        await expect(
+          meetingsService.update(ME, 'meeting-id', {
+            title: 'Renamed',
+            language: 'fr',
+          }),
+        ).rejects.toThrow(
+          new BadRequestException(
+            'The language can only be changed before the recording starts.',
+          ),
+        );
+        expect(repository.save).not.toHaveBeenCalled();
+      },
+    );
+
+    it('accepts the unchanged language on a processed meeting (the edit form sends every field)', async () => {
+      repository.findOneBy.mockResolvedValue(
+        meeting({ status: 'processing', language: 'en' }),
+      );
+
+      const result = await meetingsService.update(ME, 'meeting-id', {
+        title: 'Renamed',
+        language: 'en',
+      });
+
+      expect(result.title).toBe('Renamed');
+    });
   });
 
-  it('deletes a meeting of the current user', async () => {
-    const mine = meeting();
-    repository.findOneBy.mockResolvedValue(mine);
+  describe('UpdateMeetingDto', () => {
+    // Same options as the global ValidationPipe (whitelist + transform)
+    const check = async (body: object) => {
+      const dto = plainToInstance(UpdateMeetingDto, body);
+      const errors = await validate(dto, { whitelist: true });
+      return { dto, errors: errors.map((e) => e.property) };
+    };
 
-    await meetingsService.remove(ME, 'meeting-id');
+    it('does not accept the status (stripped, never applied)', async () => {
+      const { dto, errors } = await check({ title: 'A', status: 'done' });
 
-    expect(repository.remove).toHaveBeenCalledWith(mine);
+      expect(errors).toEqual([]);
+      expect(dto).not.toHaveProperty('status');
+    });
+
+    it('cleans the participants: trimmed, no empty, no duplicates', async () => {
+      const { dto, errors } = await check({
+        participants: [' Feriel ', '', 'Feriel', 'Saoussen'],
+      });
+
+      expect(errors).toEqual([]);
+      expect(dto.participants).toEqual(['Feriel', 'Saoussen']);
+    });
+
+    it('rejects an invalid date, an empty title and a non-list of participants', async () => {
+      const { errors } = await check({
+        title: '   ',
+        meetingDate: '2026-02-30',
+        participants: 'Feriel',
+      });
+
+      expect(errors.sort()).toEqual(['meetingDate', 'participants', 'title']);
+    });
+
+    it('accepts a YYYY-MM-DD date and null', async () => {
+      expect((await check({ meetingDate: '2026-12-10' })).errors).toEqual([]);
+      expect((await check({ meetingDate: null })).errors).toEqual([]);
+      expect((await check({ meetingDate: '2026-12' })).errors).toEqual([
+        'meetingDate',
+      ]);
+    });
+  });
+
+  describe('delete', () => {
+    it('deletes a meeting of the current user', async () => {
+      const mine = meeting({ status: 'processing' });
+      repository.findOneBy.mockResolvedValue(mine);
+
+      await meetingsService.remove(ME, 'meeting-id');
+
+      expect(repository.remove).toHaveBeenCalledWith(mine);
+    });
+
+    it('refuses to delete a meeting being recorded (409)', async () => {
+      repository.findOneBy.mockResolvedValue(meeting({ status: 'recording' }));
+
+      await expect(meetingsService.remove(ME, 'meeting-id')).rejects.toThrow(
+        ConflictException,
+      );
+      expect(repository.remove).not.toHaveBeenCalled();
+    });
+
+    it('takes the transcript segments with it (ON DELETE CASCADE)', () => {
+      const relation = getMetadataArgsStorage().relations.find(
+        (r) => r.target === TranscriptSegment && r.propertyName === 'meeting',
+      );
+
+      expect(relation?.options.onDelete).toBe('CASCADE');
+    });
   });
 
   describe('recording status transitions', () => {

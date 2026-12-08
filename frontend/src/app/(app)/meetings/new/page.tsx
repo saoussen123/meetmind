@@ -3,19 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import MeetingFields from "@/components/meetings/MeetingFields";
 import { ApiError, createMeeting } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import type { MeetingLanguage } from "@/types";
+import type { MeetingInput } from "@/types";
 
-// Creates the meeting as a draft (POST /meetings) with its spoken language, then opens
-// /meetings/[id] where the live recording starts.
-// Date and participants are not stored by the backend yet.
-
-const LANGUAGES: { value: MeetingLanguage; label: string }[] = [
-    { value: "fr", label: "French" },
-    { value: "en", label: "English" },
-    { value: "ar", label: "Arabic" },
-];
+// Creates the meeting as a draft (POST /meetings) with its language, date and participants,
+// then opens /meetings/[id] where the live recording starts.
 
 const STEPS = [
     { title: "Recording", description: "Waiting for your recording" },
@@ -26,34 +20,13 @@ const STEPS = [
 
 export default function NewMeetingPage() {
     const router = useRouter();
-    const [title, setTitle] = useState("");
+    const [value, setValue] = useState<MeetingInput>({ title: "", language: "fr", meetingDate: null, participants: [] });
     const [error, setError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [date, setDate] = useState("");
-    const [language, setLanguage] = useState<MeetingLanguage>("fr");
-    const [participants, setParticipants] = useState<string[]>([]);
-    const [participantInput, setParticipantInput] = useState("");
-
-    function addParticipant() {
-        const value = participantInput.trim().replace(/,$/, "");
-        if (value && !participants.includes(value)) {
-            setParticipants([...participants, value]);
-        }
-        setParticipantInput("");
-    }
-
-    function handleParticipantKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-        if (e.key === "Enter" || e.key === ",") {
-            e.preventDefault();
-            addParticipant();
-        } else if (e.key === "Backspace" && !participantInput && participants.length > 0) {
-            setParticipants(participants.slice(0, -1));
-        }
-    }
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
-        if (!title.trim()) {
+        if (!value.title.trim()) {
             setError("Please enter a meeting title.");
             return;
         }
@@ -61,7 +34,7 @@ export default function NewMeetingPage() {
         setError("");
         setIsSubmitting(true);
         try {
-            const meeting = await createMeeting(title.trim(), language);
+            const meeting = await createMeeting({ ...value, title: value.title.trim() });
             router.push(`/meetings/${meeting.id}`);
         } catch (err) {
             if (err instanceof ApiError && err.status === 401) {
@@ -94,64 +67,7 @@ export default function NewMeetingPage() {
                     <section className="flex flex-col gap-4 border-b border-line p-6 sm:p-7">
                         <h2 className="text-lg font-bold text-ink">Details</h2>
 
-                        <div className="flex flex-col gap-2">
-                            <label htmlFor="title" className="label">Meeting title *</label>
-                            <input
-                                id="title"
-                                value={title}
-                                onChange={(e) => setTitle(e.target.value)}
-                                placeholder="Sprint planning – week 43"
-                                required
-                                maxLength={200}
-                                aria-invalid={Boolean(error) && !title.trim()}
-                                className="input"
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="flex flex-col gap-2">
-                                <label htmlFor="date" className="label">Date</label>
-                                <input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input" />
-                            </div>
-                            <div className="flex flex-col gap-2">
-                                <label htmlFor="language" className="label">Spoken language</label>
-                                <select id="language" value={language} onChange={(e) => setLanguage(e.target.value as MeetingLanguage)} className="input">
-                                    {LANGUAGES.map((lang) => (
-                                        <option key={lang.value} value={lang.value}>
-                                            {lang.label}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-
-                        <div className="flex flex-col gap-2">
-                            <label htmlFor="participants" className="label">Participants</label>
-                            <div className="flex min-h-[46px] flex-wrap items-center gap-2 rounded-btn border border-line-strong bg-surface px-2 py-1.5 focus-within:border-violet focus-within:ring-[3px] focus-within:ring-status-processing-bg">
-                                {participants.map((participant) => (
-                                    <span key={participant} className="inline-flex items-center gap-1.5 rounded-badge bg-violet-soft px-2.5 py-1 text-sm font-semibold text-ink">
-                                        {participant}
-                                        <button
-                                            type="button"
-                                            onClick={() => setParticipants(participants.filter((p) => p !== participant))}
-                                            aria-label={`Remove ${participant}`}
-                                            className="text-muted hover:text-ink"
-                                        >
-                                            ×
-                                        </button>
-                                    </span>
-                                ))}
-                                <input
-                                    id="participants"
-                                    value={participantInput}
-                                    onChange={(e) => setParticipantInput(e.target.value)}
-                                    onKeyDown={handleParticipantKeyDown}
-                                    onBlur={addParticipant}
-                                    placeholder="Add an email…"
-                                    className="min-w-[160px] flex-1 bg-transparent px-1.5 text-[15px] text-ink placeholder:text-muted focus:outline-none"
-                                />
-                            </div>
-                        </div>
+                        <MeetingFields value={value} onChange={setValue} titleInvalid={Boolean(error) && !value.title.trim()} />
                     </section>
 
                     <section className="flex flex-col gap-4 p-6 sm:p-7">

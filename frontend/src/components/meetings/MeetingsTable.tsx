@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import MeetingActionsMenu from "@/components/meetings/MeetingActionsMenu";
 import StatusBadge, { type MeetingStatus } from "@/components/ui/StatusBadge";
 import { formatNumericDate, formatShortDate } from "@/lib/dates";
 import type { Meeting } from "@/types";
 
-type Filter = "all" | Extract<MeetingStatus, "processing" | "to_review" | "done">;
+export type MeetingsFilter = "all" | Extract<MeetingStatus, "processing" | "to_review" | "done">;
 
-const filters: { value: Filter; label: string }[] = [
+const filters: { value: MeetingsFilter; label: string }[] = [
     { value: "all", label: "All" },
     { value: "processing", label: "Processing" },
     { value: "to_review", label: "To review" },
@@ -20,13 +21,18 @@ type MeetingsTableProps = {
     meetings: Meeting[];
     // "compact": plain table for the dashboard (no card, toolbar, codes, actions or footer)
     variant?: "full" | "compact";
+    // Full table: the filter selected first (e.g. from /meetings?status=to_review)
+    initialFilter?: MeetingsFilter;
+    // Full table: the row's actions menu (Open / Edit / Delete)
+    onEdit?: (id: string) => void;
+    onDelete?: (id: string) => void;
 };
 
 const muted = <span className="text-muted">—</span>;
 
-export default function MeetingsTable({ meetings: source, variant = "full" }: MeetingsTableProps) {
+export default function MeetingsTable({ meetings: source, variant = "full", initialFilter = "all", onEdit, onDelete }: MeetingsTableProps) {
     const [search, setSearch] = useState("");
-    const [filter, setFilter] = useState<Filter>("all");
+    const [filter, setFilter] = useState<MeetingsFilter>(initialFilter);
 
     if (variant === "compact") {
         return <CompactTable meetings={source} />;
@@ -112,7 +118,7 @@ export default function MeetingsTable({ meetings: source, variant = "full" }: Me
                         {meetings.length === 0 ? (
                             <tr>
                                 <td colSpan={6} className="px-5 py-10 text-center text-muted">
-                                    No meeting found.
+                                    {source.length === 0 ? "No meetings yet." : "No meeting matches your search or filter."}
                                 </td>
                             </tr>
                         ) : (
@@ -129,12 +135,22 @@ export default function MeetingsTable({ meetings: source, variant = "full" }: Me
                                     </td>
                                     <td className="px-5 py-4 text-[15px] text-ink">{m.tasksLabel ?? muted}</td>
                                     <td className="px-5 py-4 text-right">
-                                        <Link
-                                            href={m.action === "review" ? `/meetings/${m.id}/review` : `/meetings/${m.id}`}
-                                            className="text-[15px] font-bold whitespace-nowrap text-ink no-underline hover:text-ink"
-                                        >
-                                            {m.action === "review" ? "Review →" : "Open →"}
-                                        </Link>
+                                        {onEdit && onDelete ? (
+                                            <MeetingActionsMenu
+                                                title={m.title}
+                                                openHref={m.action === "review" ? `/meetings/${m.id}/review` : `/meetings/${m.id}`}
+                                                openLabel={m.action === "review" ? "Review" : "Open"}
+                                                onEdit={() => onEdit(m.id)}
+                                                onDelete={() => onDelete(m.id)}
+                                            />
+                                        ) : (
+                                            <Link
+                                                href={m.action === "review" ? `/meetings/${m.id}/review` : `/meetings/${m.id}`}
+                                                className="text-[15px] font-bold whitespace-nowrap text-ink no-underline hover:text-ink"
+                                            >
+                                                {m.action === "review" ? "Review →" : "Open →"}
+                                            </Link>
+                                        )}
                                     </td>
                                 </tr>
                             ))
@@ -145,7 +161,9 @@ export default function MeetingsTable({ meetings: source, variant = "full" }: Me
 
             {/* ===== Footer ===== */}
             <div className="flex items-center justify-between border-t border-line px-5 py-3.5 text-sm text-muted">
-                <span className="font-mono text-xs">{meetings.length} meetings</span>
+                <span className="font-mono text-xs">
+                    {meetings.length === source.length ? `${source.length} meetings` : `${meetings.length} of ${source.length} meetings`}
+                </span>
                 <span>Page 1 of 1</span>
             </div>
         </div>
