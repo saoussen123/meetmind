@@ -1,5 +1,5 @@
 import { getToken } from "@/lib/auth";
-import type { ApiMeeting, AuthResponse, MeetingLanguage, TranscriptSegment, User } from "@/types";
+import type { ApiMeeting, AuthResponse, DashboardSummary, MeetingLanguage, TranscriptSegment, User } from "@/types";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -41,8 +41,9 @@ function authHeaders(token: string | null = getToken()): Record<string, string> 
     return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// no-store: the lists and counts always reflect the latest changes (e.g. a recording that just stopped)
 export function apiGet<T>(path: string, token: string | null = getToken()): Promise<T> {
-    return request<T>(path, { headers: authHeaders(token) });
+    return request<T>(path, { headers: authHeaders(token), cache: "no-store" });
 }
 
 // apiPost is also used before login (register, login): it sends the token only when there is one
@@ -101,4 +102,9 @@ export function updateMeeting(id: string, changes: Partial<Pick<ApiMeeting, "tit
 
 export function deleteMeeting(id: string): Promise<void> {
     return apiDelete(`/meetings/${encodeURIComponent(id)}`);
+}
+
+// Counts and short lists of the user's meetings for /dashboard and the sidebar badge
+export function getDashboardSummary(): Promise<DashboardSummary> {
+    return apiGet<DashboardSummary>("/dashboard/summary");
 }

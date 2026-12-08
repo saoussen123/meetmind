@@ -30,28 +30,12 @@ export function formatShortDate(value: string): string {
     return parseDate(value).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-// { day: "10", month: "Oct" } for the deadline date tiles
-export function dayAndMonth(value: string): { day: string; month: string } {
-    const date = parseDate(value);
-    return { day: String(date.getDate()), month: date.toLocaleDateString("en-US", { month: "short" }) };
-}
-
 // "Today, 10:30" · "Yesterday, 15:00" · "Oct 9, 14:00"
 export function formatRelativeDateTime(value: string, now = new Date()): string {
     const time = parseDate(value).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     const days = daysFromToday(value, now);
     const day = days === 0 ? "Today" : days === -1 ? "Yesterday" : formatShortDate(value);
     return `${day}, ${time}`;
-}
-
-// "just now" · "25 minutes ago" · "3 hours ago" · "2 days ago"
-export function timeAgo(value: string, now = new Date()): string {
-    const minutes = Math.max(0, Math.floor((now.getTime() - parseDate(value).getTime()) / 60000));
-    if (minutes < 1) return "just now";
-    if (minutes < 60) return `${plural(minutes, "minute")} ago`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${plural(hours, "hour")} ago`;
-    return `${plural(Math.floor(hours / 24), "day")} ago`;
 }
 
 export function greeting(now = new Date()): string {

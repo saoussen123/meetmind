@@ -4,19 +4,24 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import { formatRelativeDateTime, plural } from "@/lib/dates";
 import type { Meeting } from "@/types";
 
-export default function ReviewQueue({ meetings }: { meetings: Meeting[] }) {
+type ReviewQueueProps = {
+    meetings: Meeting[]; // the newest 5 meetings to review
+    count: number; // all the meetings to review (may be more than the list)
+};
+
+export default function ReviewQueue({ meetings, count }: ReviewQueueProps) {
     return (
         <section aria-labelledby="review-queue-title" className="card">
             <CardHeader
                 id="review-queue-title"
                 title="Needs your review"
-                count={meetings.length}
+                count={count}
                 linkLabel="View all"
                 linkHref="/meetings?status=to_review"
             />
 
             {meetings.length === 0 ? (
-                <p className="border-t border-line px-6 py-8 text-center text-muted">Nothing to review, you&apos;re all caught up.</p>
+                <p className="border-t border-line px-6 py-8 text-center text-muted">Nothing to review right now</p>
             ) : (
                 <ul>
                     {meetings.map((m) => (

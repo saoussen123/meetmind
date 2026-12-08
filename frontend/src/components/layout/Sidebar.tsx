@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { getMeetings } from "@/lib/api";
+import { getDashboardSummary } from "@/lib/api";
 
 const iconProps = {
     "aria-hidden": true,
@@ -66,14 +66,14 @@ export default function Sidebar() {
     const pathname = usePathname();
     const [toReviewCount, setToReviewCount] = useState(0);
 
-    // Meetings waiting for review, re-read on each navigation so the badge follows
+    // Meetings waiting for review (same count as the dashboard), re-read on each navigation so the badge follows
     // the changes made on other pages. On error the badge is simply hidden
     // (AuthGuard and the pages already handle an expired session).
     useEffect(() => {
         let cancelled = false;
-        getMeetings()
-            .then((meetings) => {
-                if (!cancelled) setToReviewCount(meetings.filter((m) => m.status === "to_review").length);
+        getDashboardSummary()
+            .then((summary) => {
+                if (!cancelled) setToReviewCount(summary.toReviewCount);
             })
             .catch(() => {
                 if (!cancelled) setToReviewCount(0);
