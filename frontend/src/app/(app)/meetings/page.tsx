@@ -8,7 +8,7 @@ import MeetingsTable from "@/components/meetings/MeetingsTable";
 import { ApiError, getMeetings } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { toMeetingRow } from "@/lib/meetings";
-import type { Meeting } from "@/lib/mock-meetings";
+import type { Meeting } from "@/types";
 
 type LoadState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; meetings: Meeting[] };
 
@@ -64,7 +64,7 @@ export default function MeetingsPage() {
             <div className="flex flex-wrap items-end justify-between gap-4">
                 <div className="flex flex-col gap-1">
                     <h1 className="page-title">Meetings</h1>
-                    <p className="page-subtitle">Upload a recording to generate the summary and the tasks.</p>
+                    <p className="page-subtitle">Record a meeting to generate the summary and the tasks.</p>
                 </div>
 
                 <Link href="/meetings/new" className="btn-primary text-white hover:text-white">

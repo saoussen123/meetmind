@@ -28,6 +28,7 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
         throw new ApiError("Unable to reach the server.", 0);
     }
 
+    // 204 No Content (DELETE) has no body: json() fails and data stays null
     const data: unknown = await response.json().catch(() => null);
     if (!response.ok) {
         throw new ApiError(errorMessage(data), response.status);
@@ -35,19 +36,34 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     return data as T;
 }
 
+// The JWT (the saved one by default) as "Authorization: Bearer <token>"
+function authHeaders(token: string | null = getToken()): Record<string, string> {
+    return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export function apiGet<T>(path: string, token: string | null = getToken()): Promise<T> {
+    return request<T>(path, { headers: authHeaders(token) });
+}
+
+// apiPost is also used before login (register, login): it sends the token only when there is one
 export function apiPost<T>(path: string, body: unknown): Promise<T> {
     return request<T>(path, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify(body),
     });
 }
 
-// Sends the JWT (the saved one by default) as "Authorization: Bearer <token>"
-export function apiGet<T>(path: string, token: string | null = getToken()): Promise<T> {
+export function apiPatch<T>(path: string, body: unknown): Promise<T> {
     return request<T>(path, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify(body),
     });
+}
+
+export function apiDelete(path: string): Promise<void> {
+    return request<void>(path, { method: "DELETE", headers: authHeaders() });
 }
 
 export function login(email: string, password: string): Promise<AuthResponse> {
@@ -62,4 +78,22 @@ export function getMe(token?: string): Promise<User> {
 // The logged-in user's meetings, newest first
 export function getMeetings(): Promise<ApiMeeting[]> {
     return apiGet<ApiMeeting[]>("/meetings");
+}
+
+// 404 (ApiError.status) when the meeting does not exist or belongs to someone else
+export function getMeeting(id: string): Promise<ApiMeeting> {
+    return apiGet<ApiMeeting>(`/meetings/${encodeURIComponent(id)}`);
+}
+
+// Created as a draft
+export function createMeeting(title: string): Promise<ApiMeeting> {
+    return apiPost<ApiMeeting>("/meetings", { title });
+}
+
+export function updateMeeting(id: string, changes: Partial<Pick<ApiMeeting, "title" | "status">>): Promise<ApiMeeting> {
+    return apiPatch<ApiMeeting>(`/meetings/${encodeURIComponent(id)}`, changes);
+}
+
+export function deleteMeeting(id: string): Promise<void> {
+    return apiDelete(`/meetings/${encodeURIComponent(id)}`);
 }

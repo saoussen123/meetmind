@@ -1,8 +1,7 @@
 import Link from "next/link";
 import CardHeader from "@/components/dashboard/CardHeader";
 import { timeAgo } from "@/lib/dates";
-import type { Meeting } from "@/lib/mock-meetings";
-import type { TrelloBoard, TrelloCard, TrelloList } from "@/types";
+import type { Meeting, TrelloBoard, TrelloCard, TrelloList } from "@/types";
 
 const listStyles: Record<TrelloList, string> = {
     "To Do": "bg-status-imported-bg text-status-imported-text",

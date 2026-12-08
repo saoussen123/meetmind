@@ -1,5 +1,3 @@
-import type { MeetingStatus } from "@/components/ui/StatusBadge";
-
 // Shapes returned by the backend (backend/src/modules/auth/auth.service.ts)
 
 export type User = {
@@ -14,21 +12,34 @@ export type AuthResponse = {
     user: User;
 };
 
-// A meeting as returned by GET /meetings and POST /meetings
-// (backend/src/modules/meetings/meetings.service.ts: no file path, no owner)
+// Same values as MEETING_STATUSES in backend/src/modules/meetings/meeting.entity.ts
+export type MeetingStatus = "draft" | "recording" | "processing" | "to_review" | "done" | "error";
+
+// A meeting as returned by the /meetings routes (backend/src/modules/meetings/meeting.entity.ts)
 export type ApiMeeting = {
     id: string;
     title: string;
-    date: string; // YYYY-MM-DD
-    language: string;
-    participants: string[];
     status: MeetingStatus;
-    originalName: string;
-    mimeType: string;
-    size: number;
+    startedAt: string | null; // ISO date-time, set when the recording starts
+    endedAt: string | null;
     durationSeconds: number | null;
+    createdById: string;
     createdAt: string; // ISO date-time
     updatedAt: string;
+};
+
+// A row of MeetingsTable (built by lib/meetings.ts → toMeetingRow, or mock rows on the dashboard)
+export type Meeting = {
+    id: string;
+    code: string;
+    title: string;
+    startedAt: string; // date-time shown in the lists (creation date until the recording starts)
+    duration: string | null; // null until the recording is processed
+    status: MeetingStatus;
+    tasksLabel: string | null;
+    taskCount: number | null;
+    decisionCount: number | null;
+    action: "review" | "open";
 };
 
 // Dashboard shapes (mock data in lib/mock-dashboard.ts until the meetings/tasks backend exists)

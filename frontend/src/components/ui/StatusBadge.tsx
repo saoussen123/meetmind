@@ -1,11 +1,19 @@
+import type { MeetingStatus } from "@/types";
 
-export type MeetingStatus = "uploaded" | "processing" | "to_review" | "done" | "error";
+// Re-exported for the components that import it from here
+export type { MeetingStatus };
 
 const styles: Record<MeetingStatus, { label: string; badge: string; dot: string }> = {
-    uploaded: {
-        label: "Uploaded",
+    draft: {
+        label: "Draft",
         badge: "bg-status-imported-bg text-status-imported-text",
         dot: "bg-status-imported-dot",
+    },
+    // Red, like the record button (the error dot is brand-red)
+    recording: {
+        label: "Recording",
+        badge: "bg-status-error-bg text-status-error-text",
+        dot: "bg-status-error-dot",
     },
     processing: {
         label: "Processing",

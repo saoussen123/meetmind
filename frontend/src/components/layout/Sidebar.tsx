@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { meetingsToReview } from "@/lib/mock-meetings";
+import { getMeetings } from "@/lib/api";
 
 const iconProps = {
     "aria-hidden": true,
@@ -61,11 +62,29 @@ const links = [
     },
 ];
 
-// Red count badge on the Meetings item
-const badges: Record<string, number> = { "/meetings": meetingsToReview.length };
-
 export default function Sidebar() {
     const pathname = usePathname();
+    const [toReviewCount, setToReviewCount] = useState(0);
+
+    // Meetings waiting for review, re-read on each navigation so the badge follows
+    // the changes made on other pages. On error the badge is simply hidden
+    // (AuthGuard and the pages already handle an expired session).
+    useEffect(() => {
+        let cancelled = false;
+        getMeetings()
+            .then((meetings) => {
+                if (!cancelled) setToReviewCount(meetings.filter((m) => m.status === "to_review").length);
+            })
+            .catch(() => {
+                if (!cancelled) setToReviewCount(0);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [pathname]);
+
+    // Red count badge on the Meetings item
+    const badges: Record<string, number> = { "/meetings": toReviewCount };
 
     return (
         <nav aria-label="Main navigation" className="w-full bg-aubergine md:w-24 md:pt-3">

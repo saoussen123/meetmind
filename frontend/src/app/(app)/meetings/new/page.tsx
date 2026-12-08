@@ -2,8 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ApiError, createMeeting } from "@/lib/api";
+import { clearSession } from "@/lib/auth";
 
-// Front-end only for now: nothing is recorded or sent (the recording will be added later)
+// Creates the meeting as a draft (POST /meetings) and opens it.
+// Only the title is saved for now: date, language and participants are not stored by the backend yet,
+// and the live recording comes in a later branch.
 
 const LANGUAGES = [
     { value: "fr", label: "French" },
@@ -19,7 +24,10 @@ const STEPS = [
 ];
 
 export default function NewMeetingPage() {
+    const router = useRouter();
     const [title, setTitle] = useState("");
+    const [error, setError] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [date, setDate] = useState("");
     const [language, setLanguage] = useState("fr");
     const [participants, setParticipants] = useState<string[]>([]);
@@ -42,6 +50,30 @@ export default function NewMeetingPage() {
         }
     }
 
+    async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        if (!title.trim()) {
+            setError("Please enter a meeting title.");
+            return;
+        }
+
+        setError("");
+        setIsSubmitting(true);
+        try {
+            const meeting = await createMeeting(title.trim());
+            router.push(`/meetings/${meeting.id}`);
+        } catch (err) {
+            if (err instanceof ApiError && err.status === 401) {
+                // Expired session: same behaviour as AuthGuard
+                clearSession();
+                router.replace("/login");
+                return;
+            }
+            setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+            setIsSubmitting(false);
+        }
+    }
+
     return (
         <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-2">
@@ -52,12 +84,12 @@ export default function NewMeetingPage() {
                     Meetings
                 </Link>
                 <h1 className="page-title">New meeting</h1>
-                <p className="page-subtitle">Add the details and the recording. The analysis starts automatically once the recording is sent.</p>
+                <p className="page-subtitle">Name your meeting, then record it. The analysis starts automatically when the recording stops.</p>
             </div>
 
             <div className="flex flex-col items-start gap-6 lg:flex-row">
                 {/* ===== Form ===== */}
-                <div className="card w-full flex-1 overflow-hidden">
+                <form onSubmit={handleSubmit} noValidate className="card w-full flex-1 overflow-hidden">
                     <section className="flex flex-col gap-4 border-b border-line p-6 sm:p-7">
                         <h2 className="text-lg font-bold text-ink">Details</h2>
 
@@ -68,13 +100,16 @@ export default function NewMeetingPage() {
                                 value={title}
                                 onChange={(e) => setTitle(e.target.value)}
                                 placeholder="Sprint planning – week 43"
+                                required
+                                maxLength={200}
+                                aria-invalid={Boolean(error) && !title.trim()}
                                 className="input"
                             />
                         </div>
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="flex flex-col gap-2">
-                                <label htmlFor="date" className="label">Date *</label>
+                                <label htmlFor="date" className="label">Date</label>
                                 <input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input" />
                             </div>
                             <div className="flex flex-col gap-2">
@@ -129,14 +164,31 @@ export default function NewMeetingPage() {
                                 </svg>
                             </span>
                             <p className="text-[17px] font-bold text-ink">Record your meeting</p>
-                            {/* Design only: the recording will be wired later */}
-                            <button type="button" className="btn-outline">
+                            {/* The live recording is wired in a later branch */}
+                            <button type="button" disabled aria-describedby="recording-hint" className="btn-outline cursor-not-allowed opacity-60 hover:bg-surface">
                                 <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-brand-red" />
                                 Start recording
                             </button>
+                            <p id="recording-hint" className="text-sm text-muted">
+                                Coming soon: create the meeting first, recording will be available here.
+                            </p>
                         </div>
                     </section>
-                </div>
+
+                    <div className="flex flex-col gap-3 border-t border-line p-6 sm:flex-row sm:items-center sm:justify-end sm:p-7">
+                        {error && (
+                            <p role="alert" className="rounded-btn bg-status-error-bg px-4 py-2.5 text-sm font-medium text-status-error-text sm:mr-auto">
+                                {error}
+                            </p>
+                        )}
+                        <Link href="/meetings" className="btn-outline">
+                            Cancel
+                        </Link>
+                        <button type="submit" disabled={isSubmitting} className="btn-primary disabled:opacity-60">
+                            {isSubmitting ? "Creating…" : "Create meeting"}
+                        </button>
+                    </div>
+                </form>
 
                 {/* ===== What happens next ===== */}
                 <aside className="card flex w-full flex-col gap-5 p-6 lg:w-[350px]">

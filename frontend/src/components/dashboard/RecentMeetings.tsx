@@ -1,6 +1,6 @@
 import CardHeader from "@/components/dashboard/CardHeader";
 import MeetingsTable from "@/components/meetings/MeetingsTable";
-import type { Meeting } from "@/lib/mock-meetings";
+import type { Meeting } from "@/types";
 
 export default function RecentMeetings({ meetings }: { meetings: Meeting[] }) {
     return (

@@ -1,18 +1,6 @@
-import type { MeetingStatus } from "@/components/ui/StatusBadge";
+import type { Meeting } from "@/types";
 
-// Mock data until the backend exposes GET /meetings
-export type Meeting = {
-    id: string;
-    code: string;
-    title: string;
-    startedAt: string; // local date-time, e.g. "2026-10-11T10:30"
-    duration: string | null; // null until the recording is processed
-    status: MeetingStatus;
-    tasksLabel: string | null;
-    taskCount: number | null;
-    decisionCount: number | null;
-    action: "review" | "open";
-};
+// Mock data for the dashboard only (/meetings and the sidebar use GET /meetings)
 
 // Newest first
 export const mockMeetings: Meeting[] = [
@@ -82,7 +70,7 @@ export const mockMeetings: Meeting[] = [
         title: "Retro — Sprint 41",
         startedAt: "2026-10-06T16:00",
         duration: null,
-        status: "uploaded",
+        status: "draft",
         tasksLabel: null,
         taskCount: null,
         decisionCount: null,
