@@ -1,7 +1,7 @@
 import type { ApiMeeting, Meeting } from "@/types";
 
-// 754 → "12:34", 3930 → "1:05:30"
-function formatDuration(totalSeconds: number): string {
+// 754 → "12:34", 3930 → "1:05:30" (also the recording timer and the transcript timestamps)
+export function formatDuration(totalSeconds: number): string {
     const hours = Math.floor(totalSeconds / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);
     const seconds = String(totalSeconds % 60).padStart(2, "0");

@@ -6,8 +6,8 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
-import { MEETING_STATUSES } from '../meeting.entity';
-import type { MeetingStatus } from '../meeting.entity';
+import { MEETING_LANGUAGES, MEETING_STATUSES } from '../meeting.entity';
+import type { MeetingLanguage, MeetingStatus } from '../meeting.entity';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -25,4 +25,10 @@ export class UpdateMeetingDto {
     message: `The status must be one of: ${MEETING_STATUSES.join(', ')}.`,
   })
   status?: MeetingStatus;
+
+  @IsOptional()
+  @IsIn(MEETING_LANGUAGES, {
+    message: `The language must be one of: ${MEETING_LANGUAGES.join(', ')}.`,
+  })
+  language?: MeetingLanguage;
 }

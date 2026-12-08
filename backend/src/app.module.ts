@@ -8,6 +8,7 @@ import { MeetingsModule } from './modules/meetings/meetings.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { TrelloModule } from './modules/trello/trello.module';
 import { AiClientModule } from './modules/ai-client/ai-client.module';
+import { RecordingModule } from './modules/recording/recording.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { AiClientModule } from './modules/ai-client/ai-client.module';
     TasksModule,
     TrelloModule,
     AiClientModule,
+    RecordingModule,
   ],
 })
 export class AppModule {}

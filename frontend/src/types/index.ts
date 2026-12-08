@@ -15,17 +15,42 @@ export type AuthResponse = {
 // Same values as MEETING_STATUSES in backend/src/modules/meetings/meeting.entity.ts
 export type MeetingStatus = "draft" | "recording" | "processing" | "to_review" | "done" | "error";
 
+// Spoken languages of the live transcription (MEETING_LANGUAGES in the backend)
+export type MeetingLanguage = "en" | "fr" | "ar";
+
 // A meeting as returned by the /meetings routes (backend/src/modules/meetings/meeting.entity.ts)
 export type ApiMeeting = {
     id: string;
     title: string;
     status: MeetingStatus;
+    language: MeetingLanguage;
     startedAt: string | null; // ISO date-time, set when the recording starts
     endedAt: string | null;
     durationSeconds: number | null;
     createdById: string;
     createdAt: string; // ISO date-time
     updatedAt: string;
+};
+
+// A final segment saved during the live recording (GET /meetings/:id/transcript)
+export type TranscriptSegment = {
+    id: string;
+    meetingId: string;
+    speaker: string | null; // "S1", "S2"… from speaker diarization
+    text: string;
+    startTime: number; // seconds from the start of the recording
+    endTime: number;
+    createdAt: string;
+};
+
+// Sent live by the backend while recording ("transcript" socket event)
+export type LiveTranscriptEvent = {
+    type: "partial" | "final";
+    text: string;
+    speaker: string | null;
+    startTime: number;
+    endTime: number;
+    id?: string; // set on finals, once saved
 };
 
 // A row of MeetingsTable (built by lib/meetings.ts → toMeetingRow, or mock rows on the dashboard)

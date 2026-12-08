@@ -43,5 +43,7 @@ import { JwtStrategy } from './jwt.strategy';
       },
     },
   ],
+  // verifyAccessToken is used by the recording gateway
+  exports: [AuthService],
 })
 export class AuthModule {}

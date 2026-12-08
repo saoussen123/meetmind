@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Meeting } from './meeting.entity';
@@ -9,9 +9,11 @@ describe('MeetingsService', () => {
   const repository = {
     find: jest.fn(),
     findOneBy: jest.fn(),
+    findOneByOrFail: jest.fn(),
     create: jest.fn(),
     save: jest.fn(),
     remove: jest.fn(),
+    update: jest.fn(),
   };
 
   const ME = 'user-me';
@@ -52,14 +54,24 @@ describe('MeetingsService', () => {
     expect(repository.create).toHaveBeenCalledWith({
       title: 'Weekly sync',
       status: 'draft',
+      language: 'en',
       createdById: ME,
     });
     expect(result).toEqual({
       id: 'meeting-id',
       title: 'Weekly sync',
       status: 'draft',
+      language: 'en',
       createdById: ME,
     });
+  });
+
+  it('keeps the spoken language chosen at creation', async () => {
+    await meetingsService.create(ME, { title: 'Réunion', language: 'fr' });
+
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ language: 'fr' }),
+    );
   });
 
   it('lists only the current user meetings, newest first', async () => {
@@ -128,5 +140,68 @@ describe('MeetingsService', () => {
     await meetingsService.remove(ME, 'meeting-id');
 
     expect(repository.remove).toHaveBeenCalledWith(mine);
+  });
+
+  describe('recording status transitions', () => {
+    it.each(['draft', 'error'] as const)(
+      'starts recording from %s: status recording and startedAt set',
+      async (status) => {
+        repository.findOneBy.mockResolvedValue(meeting({ status }));
+
+        const { meeting: started, previousStatus } =
+          await meetingsService.startRecording(ME, 'meeting-id');
+
+        expect(previousStatus).toBe(status);
+        expect(started.status).toBe('recording');
+        expect(started.startedAt).toBeInstanceOf(Date);
+        expect(started.endedAt).toBeNull();
+      },
+    );
+
+    it.each(['recording', 'processing', 'to_review', 'done'] as const)(
+      'refuses to record a meeting that is %s',
+      async (status) => {
+        repository.findOneBy.mockResolvedValue(meeting({ status }));
+
+        await expect(
+          meetingsService.startRecording(ME, 'meeting-id'),
+        ).rejects.toThrow(ConflictException);
+        expect(repository.save).not.toHaveBeenCalled();
+      },
+    );
+
+    it("refuses to record someone else's meeting (404)", async () => {
+      repository.findOneBy.mockResolvedValue(null);
+
+      await expect(
+        meetingsService.startRecording('other-user', 'meeting-id'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('finishes with endedAt and the duration in seconds', async () => {
+      const startedAt = new Date(Date.now() - 95_000);
+      repository.findOneByOrFail.mockResolvedValue(
+        meeting({ status: 'recording', startedAt }),
+      );
+
+      const finished = await meetingsService.finishRecording(
+        'meeting-id',
+        'processing',
+      );
+
+      expect(finished.status).toBe('processing');
+      expect(finished.endedAt).toBeInstanceOf(Date);
+      expect(finished.durationSeconds).toBeGreaterThanOrEqual(95);
+      expect(finished.durationSeconds).toBeLessThan(97);
+    });
+
+    it('puts the previous status back when the start is cancelled', async () => {
+      await meetingsService.cancelRecording('meeting-id', 'draft');
+
+      expect(repository.update).toHaveBeenCalledWith('meeting-id', {
+        status: 'draft',
+        startedAt: null,
+      });
+    });
   });
 });

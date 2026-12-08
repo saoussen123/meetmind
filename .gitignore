@@ -6,3 +6,7 @@ uploads/
 .next/
 dist/
 __pycache__/
+.venv/
+*.pyc
+*.wav
+*.webm
