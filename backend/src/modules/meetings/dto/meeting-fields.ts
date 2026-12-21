@@ -18,6 +18,12 @@ export const MAX_PARTICIPANT_LENGTH = 200;
 export const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
+// "" (an emptied field) becomes null: it clears the value
+export const trimOrNull = ({ value }: { value: unknown }) => {
+  const trimmed = trim({ value });
+  return trimmed === '' ? null : trimmed;
+};
+
 // Trims each name / email, drops the empty ones and the duplicates (order kept).
 // Anything that is not an array is left as is so the validators reject it.
 export const cleanParticipants = ({ value }: { value: unknown }) =>

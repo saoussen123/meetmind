@@ -4,22 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import Logo from "@/components/ui/Logo";
 import { useCurrentUser } from "@/components/layout/AuthGuard";
 import { logout } from "@/lib/auth";
+import { initialsOf } from "@/lib/people";
 
 type AppHeaderProps = {
     userName?: string;
     userRole?: string;
     userInitials?: string;
 };
-
-function initialsOf(name: string): string {
-    return name
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((part) => part[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase();
-}
 
 export default function AppHeader({ userName, userRole = "Project manager", userInitials }: AppHeaderProps) {
     const user = useCurrentUser();

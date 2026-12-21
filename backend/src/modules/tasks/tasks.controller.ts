@@ -1,4 +1,49 @@
-import { Controller } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import type { AuthUser } from '../auth/auth.service';
+import { ListTasksQueryDto } from './dto/list-tasks.query.dto';
+import { UpdateTaskDto } from './dto/update-task.dto';
+import {
+  TasksService,
+  type TaskView,
+  type TasksSummary,
+} from './tasks.service';
 
+// The approved tasks of the current user's meetings (/tasks page and dashboard)
 @Controller('tasks')
-export class TasksController {}
+@UseGuards(JwtAuthGuard)
+export class TasksController {
+  constructor(private readonly tasksService: TasksService) {}
+
+  @Get()
+  findAll(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ListTasksQueryDto,
+  ): Promise<TaskView[]> {
+    return this.tasksService.findAll(user.id, query);
+  }
+
+  @Get('summary')
+  summary(@CurrentUser() user: AuthUser): Promise<TasksSummary> {
+    return this.tasksService.summary(user.id);
+  }
+
+  @Patch(':id')
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateTaskDto,
+  ): Promise<TaskView> {
+    return this.tasksService.update(user.id, id, dto);
+  }
+}

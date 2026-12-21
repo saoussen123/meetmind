@@ -88,6 +88,12 @@ export class MeetingsService {
     id: string,
   ): Promise<{ meeting: Meeting; previousStatus: MeetingStatus }> {
     const meeting = await this.findOne(userId, id);
+    // "error" with a message: the extraction failed, the transcript is saved → retry the extraction instead
+    if (meeting.status === 'error' && meeting.errorMessage) {
+      throw new ConflictException(
+        'This meeting has already been recorded: retry the extraction instead.',
+      );
+    }
     if (!RECORDABLE_STATUSES.includes(meeting.status)) {
       throw new ConflictException(
         meeting.status === 'recording'

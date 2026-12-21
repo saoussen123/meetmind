@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Meeting } from '../meetings/meeting.entity';
+import { Task } from '../tasks/task.entity';
 import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Meeting])],
+  imports: [TypeOrmModule.forFeature([Meeting, Task])],
   controllers: [DashboardController],
   providers: [DashboardService],
 })

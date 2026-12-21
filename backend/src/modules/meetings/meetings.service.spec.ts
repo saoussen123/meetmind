@@ -324,6 +324,21 @@ describe('MeetingsService', () => {
       },
     );
 
+    it('refuses to record a meeting whose extraction failed (the transcript is saved)', async () => {
+      repository.findOneBy.mockResolvedValue(
+        meeting({ status: 'error', errorMessage: 'The AI could not…' }),
+      );
+
+      await expect(
+        meetingsService.startRecording(ME, 'meeting-id'),
+      ).rejects.toThrow(
+        new ConflictException(
+          'This meeting has already been recorded: retry the extraction instead.',
+        ),
+      );
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
     it("refuses to record someone else's meeting (404)", async () => {
       repository.findOneBy.mockResolvedValue(null);
 

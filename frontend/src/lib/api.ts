@@ -1,5 +1,18 @@
 import { getToken } from "@/lib/auth";
-import type { ApiMeeting, AuthResponse, DashboardSummary, MeetingInput, TranscriptSegment, User } from "@/types";
+import type {
+    ApiMeeting,
+    ApiTask,
+    AuthResponse,
+    DashboardSummary,
+    MeetingInput,
+    MeetingResults,
+    TaskFilters,
+    TaskReview,
+    TasksSummary,
+    TaskUpdate,
+    TranscriptSegment,
+    User,
+} from "@/types";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -106,7 +119,41 @@ export function deleteMeeting(id: string): Promise<void> {
     return apiDelete(`/meetings/${encodeURIComponent(id)}`);
 }
 
+// Summary, decisions and tasks extracted by the AI
+export function getMeetingResults(id: string): Promise<MeetingResults> {
+    return apiGet<MeetingResults>(`/meetings/${encodeURIComponent(id)}/results`);
+}
+
+// Runs (or re-runs) the extraction in the background: the meeting is "processing" until it ends
+export function runExtraction(id: string): Promise<ApiMeeting> {
+    return apiPost<ApiMeeting>(`/meetings/${encodeURIComponent(id)}/extract`, {});
+}
+
+// One action per proposed task; the meeting is "done" afterwards
+export function submitReview(id: string, tasks: TaskReview[]): Promise<MeetingResults> {
+    return apiPost<MeetingResults>(`/meetings/${encodeURIComponent(id)}/review`, { tasks });
+}
+
 // Counts and short lists of the user's meetings for /dashboard and the sidebar badge
 export function getDashboardSummary(): Promise<DashboardSummary> {
     return apiGet<DashboardSummary>("/dashboard/summary");
+}
+
+// The approved tasks of the user's meetings: overdue first, then by due date (no date last)
+export function getTasks(filters: TaskFilters = {}): Promise<ApiTask[]> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) {
+        if (value !== undefined && value !== "") params.set(key, String(value));
+    }
+    const query = params.toString();
+    return apiGet<ApiTask[]>(`/tasks${query ? `?${query}` : ""}`);
+}
+
+export function getTasksSummary(): Promise<TasksSummary> {
+    return apiGet<TasksSummary>("/tasks/summary");
+}
+
+// 400 for a task that was not approved (proposed / rejected) or an invalid field
+export function updateTask(id: string, changes: TaskUpdate): Promise<ApiTask> {
+    return apiPatch<ApiTask>(`/tasks/${encodeURIComponent(id)}`, changes);
 }

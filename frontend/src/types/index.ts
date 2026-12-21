@@ -26,6 +26,8 @@ export type ApiMeeting = {
     language: MeetingLanguage;
     meetingDate: string | null; // "YYYY-MM-DD", the planned day chosen by the user
     participants: string[]; // names or emails
+    summary: string | null; // written by the AI extraction
+    errorMessage: string | null; // why the last extraction failed (status "error"); null otherwise
     startedAt: string | null; // ISO date-time, set when the recording starts
     endedAt: string | null;
     durationSeconds: number | null;
@@ -78,12 +80,98 @@ export type Meeting = {
     action: "review" | "open";
 };
 
+// ===== AI extraction and review (GET /meetings/:id/results, POST /meetings/:id/review) =====
+
+// proposed: waiting for the review · todo / in_progress / done: approved · rejected: refused in the review
+export type TaskStatus = "proposed" | "todo" | "in_progress" | "done" | "rejected";
+
+export type Decision = {
+    id: string;
+    text: string;
+    sourceQuote: string; // the sentence of the transcript it comes from
+};
+
+export type MeetingTask = {
+    id: string;
+    position: number;
+    title: string;
+    description: string | null;
+    assigneeName: string | null;
+    assigneeEmail: string | null;
+    dueDate: string | null; // YYYY-MM-DD
+    sourceQuote: string;
+    status: TaskStatus;
+};
+
+export type MeetingResults = {
+    summary: string | null;
+    errorMessage: string | null;
+    decisions: Decision[];
+    tasks: MeetingTask[]; // in the AI's order
+};
+
+export type ReviewAction = "approve" | "edit" | "reject";
+
+// One proposed task in POST /meetings/:id/review; the fields only with "edit" (null clears one)
+export type TaskReview = {
+    id: string;
+    action: ReviewAction;
+    title?: string;
+    assigneeName?: string | null;
+    dueDate?: string | null;
+};
+
+// The statuses of an approved task (the /tasks page)
+export type ApprovedTaskStatus = Extract<TaskStatus, "todo" | "in_progress" | "done">;
+
+// GET /tasks and PATCH /tasks/:id (backend/src/modules/tasks/tasks.service.ts)
+export type ApiTask = {
+    id: string;
+    title: string;
+    description: string | null;
+    assigneeName: string | null;
+    assigneeEmail: string | null;
+    dueDate: string | null; // YYYY-MM-DD
+    status: ApprovedTaskStatus;
+    sourceQuote: string;
+    createdAt: string;
+    // date: the planned day (YYYY-MM-DD), else when the recording started / the meeting was created
+    meeting: { id: string; title: string; date: string };
+};
+
+// GET /tasks query; assignee: a name or an email, "unassigned" for none
+export type TaskFilters = {
+    status?: ApprovedTaskStatus;
+    assignee?: string;
+    meetingId?: string;
+    search?: string;
+    overdue?: boolean;
+};
+
+// GET /tasks/summary; overdue = due before today and not done
+export type TasksSummary = {
+    todo: number;
+    inProgress: number;
+    done: number;
+    overdue: number;
+};
+
+// PATCH /tasks/:id: only the fields sent change; null clears the assignee or the date
+export type TaskUpdate = {
+    status?: ApprovedTaskStatus;
+    title?: string;
+    assigneeName?: string | null;
+    assigneeEmail?: string | null;
+    dueDate?: string | null;
+};
+
 // GET /dashboard/summary (backend/src/modules/dashboard/dashboard.service.ts).
-// Tasks and Trello have no backend yet: the dashboard shows placeholders for them.
+// The task counts come from GET /tasks/summary; Trello has no backend yet.
 export type DashboardSummary = {
     meetingsThisMonth: number; // created this calendar month
     meetingsLastMonth: number;
     toReviewCount: number;
+    tasksToValidate: number; // tasks proposed by the AI, waiting for a review
     needsReview: ApiMeeting[]; // status to_review, newest first, max 5
     recentMeetings: ApiMeeting[]; // any status, newest first, max 5
 };

@@ -10,6 +10,7 @@ import { TrelloModule } from './modules/trello/trello.module';
 import { AiClientModule } from './modules/ai-client/ai-client.module';
 import { RecordingModule } from './modules/recording/recording.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { ExtractionModule } from './modules/extraction/extraction.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     AiClientModule,
     RecordingModule,
     DashboardModule,
+    ExtractionModule,
   ],
 })
 export class AppModule {}

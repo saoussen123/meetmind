@@ -7,6 +7,7 @@ import {
   TranscriptionHandlers,
 } from '../ai-client/ai-client.service';
 import type { AuthUser } from '../auth/auth.service';
+import { ExtractionService } from '../extraction/extraction.service';
 import { Meeting } from '../meetings/meeting.entity';
 import { MeetingsService } from '../meetings/meetings.service';
 import { TranscriptsService } from '../meetings/transcripts.service';
@@ -38,6 +39,7 @@ describe('RecordingService', () => {
   const transcriptsService = { saveFinal: jest.fn() };
   const stream = { sendAudio: jest.fn(), stop: jest.fn(), close: jest.fn() };
   const aiClient = { openTranscription: jest.fn() };
+  const extractionService = { startInBackground: jest.fn() };
   const emit: jest.Mocked<RecordingEmitter> = {
     transcript: jest.fn(),
     error: jest.fn(),
@@ -78,6 +80,7 @@ describe('RecordingService', () => {
         { provide: MeetingsService, useValue: meetingsService },
         { provide: TranscriptsService, useValue: transcriptsService },
         { provide: AiClientService, useValue: aiClient },
+        { provide: ExtractionService, useValue: extractionService },
       ],
     }).compile();
 
@@ -201,6 +204,10 @@ describe('RecordingService', () => {
         'processing',
       );
       expect(result.status).toBe('processing');
+      // The extraction starts in the background, after the status change
+      expect(extractionService.startInBackground).toHaveBeenCalledWith(
+        MEETING_ID,
+      );
       await expect(recordingService.stop(SOCKET)).rejects.toMatchObject({
         code: 'not_recording',
       });
@@ -214,15 +221,20 @@ describe('RecordingService', () => {
         MEETING_ID,
         'error',
       );
+      // Nothing to extract
+      expect(extractionService.startInBackground).not.toHaveBeenCalled();
     });
 
-    it('browser disconnect after some segments → processing (keeps them)', async () => {
+    it('browser disconnect after some segments → processing (keeps them), then extraction', async () => {
       handlers.onTranscript(final);
       await recordingService.disconnect(SOCKET);
 
       expect(meetingsService.finishRecording).toHaveBeenCalledWith(
         MEETING_ID,
         'processing',
+      );
+      expect(extractionService.startInBackground).toHaveBeenCalledWith(
+        MEETING_ID,
       );
     });
 

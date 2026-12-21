@@ -39,6 +39,68 @@ export class AiTranscriptionError extends Error {
   }
 }
 
+// ===== Extraction (HTTP POST /extract and /resume, see ai-service/app/schemas.py) =====
+
+export type AiDecision = { text: string; sourceQuote: string };
+
+export type AiTask = {
+  title: string;
+  description: string | null;
+  assigneeName: string | null;
+  assigneeEmail: string | null;
+  dueDate: string | null; // YYYY-MM-DD
+  sourceQuote: string;
+};
+
+export type AiExtractionResult = {
+  summary: string;
+  decisions: AiDecision[];
+  tasks: AiTask[];
+};
+
+export type ExtractionParams = {
+  meetingId: string;
+  language: string;
+  meetingDate: string | null; // YYYY-MM-DD: relative dates ("Friday") are resolved from it
+  participants: string[];
+  transcript: { speaker: string | null; text: string; startTime: number }[];
+};
+
+export type AiReviewAction = 'approve' | 'edit' | 'reject';
+
+// index = the task's position in the proposals; the edited fields only with "edit"
+export type AiReviewItem = {
+  index: number;
+  action: AiReviewAction;
+} & Partial<
+  Pick<
+    AiTask,
+    'title' | 'description' | 'assigneeName' | 'assigneeEmail' | 'dueDate'
+  >
+>;
+
+export type AiFinalResult = {
+  summary: string;
+  decisions: AiDecision[];
+  approved: (AiTask & { index: number })[];
+  rejected: number[];
+};
+
+// The ai-service answered with an error: empty_transcript, llm_failed, not_configured,
+// no_pending_review, invalid_review, timeout…
+export class AiExtractionError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+// Gemini can take a while on a long transcript; the resume only replays the review
+const EXTRACT_TIMEOUT_MS = 120_000;
+const RESUME_TIMEOUT_MS = 30_000;
+
 const SECRET_HEADER = 'X-AI-Service-Secret';
 // Covers the Speechmatics handshake done by the ai-service before "started"
 const START_TIMEOUT_MS = 15_000;
@@ -132,6 +194,73 @@ export class AiClientService {
   private readonly logger = new Logger(AiClientService.name);
 
   constructor(private readonly config: ConfigService) {}
+
+  // Runs the extraction graph until the human review: summary, decisions, proposed tasks
+  extract(params: ExtractionParams): Promise<AiExtractionResult> {
+    return this.post('/extract', params, EXTRACT_TIMEOUT_MS);
+  }
+
+  // Gives the user's review to the paused graph: the final lists
+  resume(meetingId: string, review: AiReviewItem[]): Promise<AiFinalResult> {
+    return this.post('/resume', { meetingId, review }, RESUME_TIMEOUT_MS);
+  }
+
+  private async post<T>(
+    path: string,
+    body: unknown,
+    timeoutMs: number,
+  ): Promise<T> {
+    const secret = this.config.get<string>('AI_SERVICE_SECRET');
+    if (!secret) {
+      throw new AiServiceUnavailableError('AI_SERVICE_SECRET is not set');
+    }
+    // AI_SERVICE_URL is the WebSocket base (ws://…): the same host over HTTP
+    const baseUrl = this.config
+      .get<string>('AI_SERVICE_URL', 'ws://localhost:8000')
+      .replace(/^ws/, 'http')
+      .replace(/\/$/, '');
+
+    let response: Response;
+    try {
+      response = await fetch(baseUrl + path, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          [SECRET_HEADER]: secret,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === 'TimeoutError') {
+        throw new AiExtractionError(
+          'timeout',
+          `ai-service ${path} took more than ${timeoutMs / 1000} s`,
+        );
+      }
+      this.logger.warn(`ai-service unreachable on ${path}`);
+      throw new AiServiceUnavailableError('ai-service unreachable');
+    }
+
+    const data: unknown = await response.json().catch(() => null);
+    if (response.ok) return data as T;
+    if (response.status === 401) {
+      this.logger.error(
+        `ai-service refused ${path} (HTTP 401): check AI_SERVICE_SECRET`,
+      );
+      throw new AiServiceUnavailableError('ai-service refused the secret');
+    }
+    // FastAPI errors: { detail: { code, message } } (or a validation list for 422)
+    const detail = (data as { detail?: unknown } | null)?.detail;
+    const { code, message } =
+      detail && typeof detail === 'object' && 'code' in detail
+        ? (detail as { code: string; message: string })
+        : {
+            code: `http_${response.status}`,
+            message: `ai-service ${path} failed (HTTP ${response.status})`,
+          };
+    throw new AiExtractionError(code, message);
+  }
 
   // Resolves once the ai-service has opened its Speechmatics session ("started")
   openTranscription(
