@@ -250,6 +250,7 @@ async def transcribe(ws: WebSocket) -> None:
             language=start.language,
             sample_rate=start.sampleRate,
             events=events,
+            vocabulary=start.vocabulary,
         )
         try:
             await session.start()

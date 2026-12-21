@@ -10,7 +10,49 @@ export type TaskActions = {
     onOpen: (task: ApiTask) => void; // the details modal
     onEdit: (task: ApiTask) => void;
     onSetStatus: (task: ApiTask, status: ApprovedTaskStatus) => void;
+    onRetryTrello: (task: ApiTask) => void; // after a failed send to Trello
+    sendingTrelloId?: string | null; // the task being sent right now
 };
+
+// "Trello ↗" once the card exists, or the error and "Retry" when the send failed
+function TrelloCell({ task, onRetryTrello, sendingTrelloId }: Pick<TaskActions, "onRetryTrello" | "sendingTrelloId"> & { task: ApiTask }) {
+    if (task.trelloCardUrl) {
+        return (
+            <a
+                href={task.trelloCardUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open “${task.title}” in Trello (new tab)`}
+                className="inline-flex items-center gap-1 text-[13px] font-semibold"
+            >
+                Trello
+                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M7 17 17 7M8 7h9v9" />
+                </svg>
+            </a>
+        );
+    }
+    if (task.trelloError) {
+        const sending = sendingTrelloId === task.id;
+        return (
+            <span className="flex min-w-0 items-center gap-2 text-[13px]">
+                <span title={task.trelloError} className="max-w-[360px] truncate text-danger">
+                    Not sent to Trello: {task.trelloError}
+                </span>
+                <button
+                    type="button"
+                    onClick={() => onRetryTrello(task)}
+                    disabled={sending}
+                    aria-label={`Retry sending “${task.title}” to Trello`}
+                    className="shrink-0 font-semibold text-accent hover:text-accent-hover hover:underline disabled:opacity-60"
+                >
+                    {sending ? "Sending…" : "Retry"}
+                </button>
+            </span>
+        );
+    }
+    return null;
+}
 
 type TasksTableProps = TaskActions & {
     tasks: ApiTask[];
@@ -57,6 +99,11 @@ export default function TasksTable({ tasks, hide, label, ...actions }: TasksTabl
                                     {task.title}
                                 </button>
                                 {hide !== "meeting" && <div className="text-[13px] text-muted">{task.meeting.title}</div>}
+                                {(task.trelloCardUrl || task.trelloError) && (
+                                    <div className="mt-1">
+                                        <TrelloCell task={task} onRetryTrello={actions.onRetryTrello} sendingTrelloId={actions.sendingTrelloId} />
+                                    </div>
+                                )}
                             </td>
                             {hide !== "assignee" && (
                                 <td className="px-5 py-3.5">

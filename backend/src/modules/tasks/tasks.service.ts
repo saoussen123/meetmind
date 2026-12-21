@@ -29,6 +29,10 @@ export type TaskView = {
   status: TaskStatus;
   sourceQuote: string;
   createdAt: Date;
+  // Trello: the card once sent, or why the last send failed
+  trelloCardUrl: string | null;
+  sentToTrelloAt: Date | null;
+  trelloError: string | null;
   // date: the planned day, else when the recording started, else when the meeting was created
   meeting: { id: string; title: string; date: string };
 };
@@ -71,7 +75,7 @@ function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (c) => '\\' + c);
 }
 
-function toView(task: Task): TaskView {
+export function toView(task: Task): TaskView {
   const meeting = task.meeting!;
   return {
     id: task.id,
@@ -83,6 +87,9 @@ function toView(task: Task): TaskView {
     status: task.status,
     sourceQuote: task.sourceQuote,
     createdAt: task.createdAt,
+    trelloCardUrl: task.trelloCardUrl,
+    sentToTrelloAt: task.sentToTrelloAt,
+    trelloError: task.trelloError,
     meeting: {
       id: meeting.id,
       title: meeting.title,

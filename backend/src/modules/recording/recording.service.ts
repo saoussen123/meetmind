@@ -12,6 +12,7 @@ import {
   AiTranscriptionStream,
 } from '../ai-client/ai-client.service';
 import type { AuthUser } from '../auth/auth.service';
+import { transcriptionVocabulary } from './vocabulary';
 import { ExtractionService } from '../extraction/extraction.service';
 import { Meeting } from '../meetings/meeting.entity';
 import { MeetingsService } from '../meetings/meetings.service';
@@ -104,6 +105,8 @@ export class RecordingService {
           meetingId: meeting.id,
           language: meeting.language,
           sampleRate: SAMPLE_RATE,
+          // Names Speechmatics should spell right (participants + the user)
+          vocabulary: transcriptionVocabulary(meeting.participants ?? [], user),
         },
         {
           onTranscript: (event) => this.onTranscript(session, event, emit),

@@ -7,11 +7,14 @@ POST /extract and POST /resume: ExtractRequest -> ExtractionResult, ResumeReques
 """
 
 import datetime as dt
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 Language = Literal["en", "fr", "ar"]
+# Time zone of the meetings: relative dates ("Friday") are resolved in it
+DEFAULT_TIMEZONE = "Africa/Tunis"
 
 
 class StartMessage(BaseModel):
@@ -20,6 +23,8 @@ class StartMessage(BaseModel):
     language: Language = "en"
     # Raw PCM signed 16-bit little-endian, mono
     sampleRate: int = Field(default=16000, ge=8000, le=48000)
+    # Names to spell right (the meeting's participants and the user): Speechmatics additional_vocab
+    vocabulary: list[Annotated[str, Field(max_length=100)]] = Field(default_factory=list, max_length=200)
 
 
 class StopMessage(BaseModel):
@@ -60,10 +65,22 @@ class TranscriptLine(BaseModel):
 class ExtractRequest(BaseModel):
     meetingId: str = Field(min_length=1, max_length=64)  # also the LangGraph thread_id
     language: Language = "en"
-    # Day of the meeting ("YYYY-MM-DD"): relative dates ("Friday") are resolved from it
+    # Day of the meeting ("YYYY-MM-DD"): the reference day when meetingStartedAt is absent
     meetingDate: Optional[dt.date] = None
+    # When the meeting was recorded (ISO): the AI's "today", read in `timezone`
+    meetingStartedAt: Optional[dt.datetime] = None
+    timezone: str = Field(default=DEFAULT_TIMEZONE, max_length=64)
     participants: list[str] = Field(default_factory=list, max_length=50)
     transcript: list[TranscriptLine] = Field(default_factory=list)
+
+    @field_validator("timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as error:
+            raise ValueError(f"unknown time zone: {value}") from error
+        return value
 
 
 # The three models below are also the structured output asked to Gemini:
@@ -79,10 +96,11 @@ class Task(BaseModel):
     title: str = Field(description="Short imperative title of the task, in the meeting language.")
     description: Optional[str] = Field(default=None, description="Extra details that were said, or null.")
     assigneeName: Optional[str] = Field(
-        default=None, description="Who must do it, only if explicitly named; use the participant's name when it matches."
+        default=None,
+        description="The name of the person asked to do it, as spoken (also when not a participant); never an email; null if nobody is named.",
     )
     assigneeEmail: Optional[str] = Field(
-        default=None, description="The assignee's email, only when it appears in the participants list."
+        default=None, description="The assignee's email, only when their name matches an email in the participants list."
     )
     dueDate: Optional[str] = Field(
         default=None, description="Due date as YYYY-MM-DD, only if a deadline was said; null otherwise."

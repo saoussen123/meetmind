@@ -11,7 +11,7 @@ import {
 import { Meeting } from '../meetings/meeting.entity';
 
 // proposed: extracted by the AI, waiting for the review · rejected: refused during the review
-// todo / in_progress / done: approved tasks (Trello comes later)
+// todo / in_progress / done: approved tasks (sent to Trello when the user connected it)
 export const TASK_STATUSES = [
   'proposed',
   'todo',
@@ -65,6 +65,22 @@ export class Task {
 
   @Column({ type: 'enum', enum: TASK_STATUSES, default: 'proposed' })
   status: TaskStatus;
+
+  // ===== Trello (set when the approved task becomes a card) =====
+
+  // Not null = already sent: never sent twice
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  trelloCardId: string | null;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  trelloCardUrl: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  sentToTrelloAt: Date | null;
+
+  // Why the last send failed (cleared on success)
+  @Column({ type: 'text', nullable: true })
+  trelloError: string | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

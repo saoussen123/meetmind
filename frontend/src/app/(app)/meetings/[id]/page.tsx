@@ -171,6 +171,16 @@ function MeetingDetails() {
                         {participants.length > 0 && <> · {plural(participants.length, "participant")}</>}
                     </p>
                     {participants.length > 0 && <p className="text-sm text-muted">{participants.join(", ")}</p>}
+                    {meeting.trelloBoardUrl && (
+                        <a
+                            href={meeting.trelloBoardUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-fit text-sm font-medium text-primary hover:underline"
+                        >
+                            Open board in Trello ↗
+                        </a>
+                    )}
                 </div>
 
                 <div className="flex shrink-0 gap-3">
