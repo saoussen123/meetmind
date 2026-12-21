@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import MeetingFields from "@/components/meetings/MeetingFields";
 import Modal from "@/components/ui/Modal";
 import { ApiError, updateMeeting } from "@/lib/api";
+import { prepareParticipants } from "@/lib/participants";
 import type { ApiMeeting, MeetingInput } from "@/types";
 
 type EditMeetingModalProps = {
@@ -43,6 +44,11 @@ function EditForm({ meeting, onClose, onSaved, onUnauthorized }: { meeting: ApiM
             setError("Please enter a meeting title.");
             return;
         }
+        const { participants, error: participantsError } = prepareParticipants(value.participants);
+        if (participantsError) {
+            setError(participantsError);
+            return;
+        }
 
         setError("");
         setIsSaving(true);
@@ -50,7 +56,7 @@ function EditForm({ meeting, onClose, onSaved, onUnauthorized }: { meeting: ApiM
             const saved = await updateMeeting(meeting.id, {
                 title: value.title.trim(),
                 meetingDate: value.meetingDate,
-                participants: value.participants,
+                participants,
                 // Not sent once recorded: the backend refuses a change (400)
                 ...(languageLocked ? {} : { language: value.language }),
             });

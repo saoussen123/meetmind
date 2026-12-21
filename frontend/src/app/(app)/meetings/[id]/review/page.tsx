@@ -10,7 +10,7 @@ import { clearSession } from "@/lib/auth";
 import { notifyMeetingsChanged } from "@/lib/meetings";
 import ReviewTrelloTarget, { type TrelloChoiceState } from "@/components/trello/ReviewTrelloTarget";
 import { formatShortDate, plural } from "@/lib/dates";
-import type { ApiMeeting, MeetingResults, MeetingTask, ReviewAction, ReviewResult, TaskReview, TrelloSendResult } from "@/types";
+import type { ApiMeeting, MeetingResults, MeetingTask, NotifySummary, ReviewAction, ReviewResult, TaskReview, TrelloSendResult } from "@/types";
 
 type LoadState =
     | { status: "loading" }
@@ -253,7 +253,7 @@ function ReviewContent({ id }: { id: string }) {
                             task={task}
                             number={index + 1}
                             choice={choices[task.id]}
-                            participants={meeting.participants ?? []}
+                            participants={(meeting.participants ?? []).map((p) => p.name)}
                             onChange={(changes) => update(task.id, changes)}
                         />
                     ))}
@@ -396,8 +396,32 @@ export default function MeetingReviewPage() {
     );
 }
 
-// "3 tasks sent to Trello" · "Trello not connected — connect it in Settings" …
-function TrelloOutcome({ trello }: { trello: TrelloSendResult }) {
+// "2 people notified by email": the emails are sent in the background, after the cards
+function emailSummary(notifications: NotifySummary | undefined): string | null {
+    if (notifications?.status !== "queued" || notifications.recipients === 0) return null;
+    const people = notifications.recipients === 1 ? "1 person" : `${notifications.recipients} people`;
+    return `${people} notified by email`;
+}
+
+// "Feriel has no email — add it in the meeting participants" (the link opens the edit form)
+function MissingEmails({ names, meetingHref }: { names: string[]; meetingHref: string }) {
+    if (names.length === 0) return null;
+    return (
+        <ul className="flex flex-col gap-1 text-sm text-muted">
+            {names.map((name) => (
+                <li key={name}>
+                    <span className="font-semibold text-ink">{name}</span> has no email — add it in the{" "}
+                    <Link href={`${meetingHref}?edit=participants`} className="font-semibold">
+                        meeting participants
+                    </Link>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+// "3 tasks sent to Trello · 2 people notified by email" · "Trello not connected — connect it in Settings" …
+function TrelloOutcome({ trello, emailText }: { trello: TrelloSendResult; emailText: string | null }) {
     const settingsLink = (
         <Link href="/settings" className="font-semibold">
             Settings
@@ -431,6 +455,7 @@ function TrelloOutcome({ trello }: { trello: TrelloSendResult }) {
                         <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-btn bg-status-done-bg px-4 py-2.5 text-sm font-medium text-status-done-text">
                             <span>
                                 {plural(trello.sentCount, "task")} sent to {trello.boardName ? `“${trello.boardName}”` : "Trello"}
+                                {emailText && ` · ${emailText}`}
                             </span>
                             {trello.boardUrl && (
                                 <a href={trello.boardUrl} target="_blank" rel="noopener noreferrer" className="font-bold">
@@ -453,6 +478,9 @@ function TrelloOutcome({ trello }: { trello: TrelloSendResult }) {
 function ReviewDone({ result, meetingHref }: { result: ReviewResult; meetingHref: string }) {
     const approved = result.tasks.filter((t) => t.status !== "rejected" && t.status !== "proposed").length;
     const rejected = result.tasks.filter((t) => t.status === "rejected").length;
+    const emailText = emailSummary(result.notifications);
+    // In the green Trello banner when there is one, else on its own
+    const trelloBanner = result.trello.status === "sent" && result.trello.sentCount > 0;
 
     return (
         <section aria-labelledby="review-done-title" className="card flex flex-col items-center gap-3 px-5 py-12 text-center">
@@ -467,8 +495,12 @@ function ReviewDone({ result, meetingHref }: { result: ReviewResult; meetingHref
             <p className="text-[15px] text-muted">
                 {plural(approved, "task")} approved · {rejected} rejected
             </p>
-            <div role="status">
-                <TrelloOutcome trello={result.trello} />
+            <div role="status" className="flex flex-col items-center gap-2">
+                <TrelloOutcome trello={result.trello} emailText={trelloBanner ? emailText : null} />
+                {!trelloBanner && emailText && (
+                    <p className="rounded-btn bg-status-done-bg px-4 py-2.5 text-sm font-medium text-status-done-text">{emailText}</p>
+                )}
+                <MissingEmails names={result.notifications?.missingEmail ?? []} meetingHref={meetingHref} />
             </div>
             <div className="mt-3 flex flex-wrap justify-center gap-3">
                 <Link href={meetingHref} className="btn-primary">

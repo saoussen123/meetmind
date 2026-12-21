@@ -1,11 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import type { UpdateSettingsDto } from './dto/update-settings.dto';
 import { User } from './user.entity';
+
+export type UserSettings = Pick<User, 'emailAssignees'>;
 
 export type CreateUserData = Pick<User, 'email' | 'password'> &
   Partial<
-    Pick<User, 'firstName' | 'lastName' | 'provider' | 'providerId' | 'avatarUrl'>
+    Pick<
+      User,
+      'firstName' | 'lastName' | 'provider' | 'providerId' | 'avatarUrl'
+    >
   >;
 
 @Injectable()
@@ -43,6 +49,24 @@ export class UsersService {
     // The password hash must never leave the service
     const { password: _password, ...safeUser } = user;
     return safeUser as User;
+  }
+
+  async settings(id: string): Promise<UserSettings> {
+    const user = await this.usersRepository.findOneBy({ id });
+    if (!user) throw new NotFoundException('User not found');
+    return { emailAssignees: user.emailAssignees };
+  }
+
+  async updateSettings(
+    id: string,
+    dto: UpdateSettingsDto,
+  ): Promise<UserSettings> {
+    if (dto.emailAssignees !== undefined) {
+      await this.usersRepository.update(id, {
+        emailAssignees: dto.emailAssignees,
+      });
+    }
+    return this.settings(id);
   }
 
   // Links a Google account to an existing user; the provider is left unchanged

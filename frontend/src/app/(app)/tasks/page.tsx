@@ -9,7 +9,7 @@ import EditTaskModal from "@/components/tasks/EditTaskModal";
 import TaskDetailsModal from "@/components/tasks/TaskDetailsModal";
 import TasksTable, { type TaskActions } from "@/components/tasks/TasksTable";
 import TasksToolbar from "@/components/tasks/TasksToolbar";
-import { ApiError, getTasks, getTasksSummary, sendTaskToTrello, updateTask } from "@/lib/api";
+import { ApiError, getTasks, getTasksSummary, notifyTask, sendTaskToTrello, updateTask } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { formatNumericDate, plural } from "@/lib/dates";
 import { groupByMeeting, groupByMember, isOverdue, parseTasksView, type TasksView } from "@/lib/tasks";
@@ -60,6 +60,7 @@ function TasksContent() {
     // "Task marked as done." or an error, hidden after a few seconds
     const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
     const [sendingTrelloId, setSendingTrelloId] = useState<string | null>(null);
+    const [notifyingId, setNotifyingId] = useState<string | null>(null);
 
     function handleUnauthorized() {
         clearSession();
@@ -144,9 +145,33 @@ function TasksContent() {
         }
     }
 
+    // POST /tasks/:id/notify: the row comes back emailed, or with the new error
+    async function resendEmail(task: ApiTask) {
+        setNotifyingId(task.id);
+        try {
+            const saved = await notifyTask(task.id);
+            applySaved(saved);
+            setMessage(
+                saved.notifiedAt
+                    ? { text: `Email sent to ${saved.assigneeName ?? saved.assigneeEmail ?? "the assignee"}.`, error: false }
+                    : { text: saved.notifyError ?? "The email could not be sent.", error: true },
+            );
+        } catch (error) {
+            if (error instanceof ApiError && error.status === 401) {
+                handleUnauthorized();
+                return;
+            }
+            setMessage({ text: error instanceof ApiError ? error.message : "Something went wrong. Please try again.", error: true });
+        } finally {
+            setNotifyingId(null);
+        }
+    }
+
     const actions: TaskActions = {
         onRetryTrello: (task) => void retryTrello(task),
         sendingTrelloId,
+        onResendEmail: (task) => void resendEmail(task),
+        notifyingId,
         onOpen: setSelected,
         onEdit: (task) => {
             setSelected(null);

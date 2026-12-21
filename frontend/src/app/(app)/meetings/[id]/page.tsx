@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import DeleteMeetingModal from "@/components/meetings/DeleteMeetingModal";
 import EditMeetingModal from "@/components/meetings/EditMeetingModal";
 import ExtractionStatus from "@/components/meetings/ExtractionStatus";
@@ -14,6 +14,7 @@ import { ApiError, getMeeting, getTranscript } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { formatRelativeDateTime, formatShortDate, plural } from "@/lib/dates";
 import { formatDuration, languageLabel, notifyMeetingsChanged } from "@/lib/meetings";
+import { formatParticipants } from "@/lib/participants";
 import type { ApiMeeting, TranscriptSegment } from "@/types";
 
 // While the AI extraction runs ("processing"), the meeting is re-read this often
@@ -41,7 +42,15 @@ function MeetingDetails() {
     const [attempt, setAttempt] = useState(0);
     // Why the last recording stopped on its own (shown above the recorder / transcript)
     const [notice, setNotice] = useState("");
-    const [modal, setModal] = useState<"edit" | "delete" | null>(null);
+    // ?edit=participants (link of the review page: an assignee has no email) opens the edit form
+    const searchParams = useSearchParams();
+    const openEdit = searchParams.get("edit") === "participants";
+    const [modal, setModal] = useState<"edit" | "delete" | null>(openEdit ? "edit" : null);
+
+    // The query is only read once: a reload does not reopen the form
+    useEffect(() => {
+        if (openEdit) router.replace(`/meetings/${id}`, { scroll: false });
+    }, [openEdit, id, router]);
     const [saved, setSaved] = useState(false); // "Meeting updated." after an edit
 
     useEffect(() => {
@@ -170,13 +179,13 @@ function MeetingDetails() {
                         )}
                         {participants.length > 0 && <> · {plural(participants.length, "participant")}</>}
                     </p>
-                    {participants.length > 0 && <p className="text-sm text-muted">{participants.join(", ")}</p>}
+                    {participants.length > 0 && <p className="text-sm text-muted">{formatParticipants(participants)}</p>}
                     {meeting.trelloBoardUrl && (
                         <a
                             href={meeting.trelloBoardUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="w-fit text-sm font-medium text-primary hover:underline"
+                            className="w-fit text-sm font-semibold text-accent hover:text-accent-hover hover:underline"
                         >
                             Open board in Trello ↗
                         </a>

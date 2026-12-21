@@ -33,6 +33,9 @@ export type TaskView = {
   trelloCardUrl: string | null;
   sentToTrelloAt: Date | null;
   trelloError: string | null;
+  // Email to the assignee: when it was sent, or why it failed
+  notifiedAt: Date | null;
+  notifyError: string | null;
   // date: the planned day, else when the recording started, else when the meeting was created
   meeting: { id: string; title: string; date: string };
 };
@@ -90,6 +93,8 @@ export function toView(task: Task): TaskView {
     trelloCardUrl: task.trelloCardUrl,
     sentToTrelloAt: task.sentToTrelloAt,
     trelloError: task.trelloError,
+    notifiedAt: task.notifiedAt,
+    notifyError: task.notifyError,
     meeting: {
       id: meeting.id,
       title: meeting.title,

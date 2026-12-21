@@ -91,13 +91,19 @@ describe('MeetingsService', () => {
     await meetingsService.create(ME, {
       title: 'Planning',
       meetingDate: '2026-12-10',
-      participants: ['feriel@example.com', 'Saoussen'],
+      participants: [
+        { name: 'Feriel', email: 'feriel@example.com' },
+        { name: 'Saoussen' },
+      ],
     });
 
     expect(repository.create).toHaveBeenCalledWith(
       expect.objectContaining({
         meetingDate: '2026-12-10',
-        participants: ['feriel@example.com', 'Saoussen'],
+        participants: [
+          { name: 'Feriel', email: 'feriel@example.com' },
+          { name: 'Saoussen' },
+        ],
       }),
     );
   });
@@ -153,7 +159,7 @@ describe('MeetingsService', () => {
   describe('update', () => {
     it('updates only the fields that are sent', async () => {
       repository.findOneBy.mockResolvedValue(
-        meeting({ meetingDate: '2026-12-01', participants: ['A'] }),
+        meeting({ meetingDate: '2026-12-01', participants: [{ name: 'A' }] }),
       );
 
       const result = await meetingsService.update(ME, 'meeting-id', {
@@ -162,7 +168,7 @@ describe('MeetingsService', () => {
 
       expect(result.title).toBe('Sprint review');
       expect(result.meetingDate).toBe('2026-12-01');
-      expect(result.participants).toEqual(['A']);
+      expect(result.participants).toEqual([{ name: 'A' }]);
       expect(result.status).toBe('draft');
     });
 
@@ -173,11 +179,15 @@ describe('MeetingsService', () => {
 
       const result = await meetingsService.update(ME, 'meeting-id', {
         meetingDate: null,
-        participants: ['Feriel', 'Saoussen'],
+        participants: [{ name: 'Feriel' }, { name: 'Saoussen', email: '' }],
       });
 
       expect(result.meetingDate).toBeNull();
-      expect(result.participants).toEqual(['Feriel', 'Saoussen']);
+      // Stored as plain objects, an empty email dropped
+      expect(result.participants).toEqual([
+        { name: 'Feriel' },
+        { name: 'Saoussen' },
+      ]);
     });
 
     it('changes the language of a draft', async () => {
@@ -242,11 +252,43 @@ describe('MeetingsService', () => {
 
     it('cleans the participants: trimmed, no empty, no duplicates', async () => {
       const { dto, errors } = await check({
-        participants: [' Feriel ', '', 'Feriel', 'Saoussen'],
+        participants: [
+          { name: ' Feriel ', email: ' Feriel@example.com ' },
+          { name: 'Feriel', email: 'feriel@example.com' },
+          { name: 'Saoussen' },
+        ],
       });
 
       expect(errors).toEqual([]);
-      expect(dto.participants).toEqual(['Feriel', 'Saoussen']);
+      expect(dto.participants).toEqual([
+        { name: 'Feriel', email: 'feriel@example.com' },
+        { name: 'Saoussen' },
+      ]);
+    });
+
+    it('still accepts plain strings (names or emails): backward compatible', async () => {
+      const { dto, errors } = await check({
+        participants: [' Feriel ', '', 'Feriel', 'saoussen.mraihi@example.com'],
+      });
+
+      expect(errors).toEqual([]);
+      expect(dto.participants).toEqual([
+        { name: 'Feriel' },
+        { name: 'Saoussen Mraihi', email: 'saoussen.mraihi@example.com' },
+      ]);
+    });
+
+    it('rejects a participant without a name or with an invalid email', async () => {
+      expect((await check({ participants: [{ name: '  ' }] })).errors).toEqual([
+        'participants',
+      ]);
+      expect(
+        (await check({ participants: [{ name: 'Adam', email: 'adam@' }] }))
+          .errors,
+      ).toEqual(['participants']);
+      expect((await check({ participants: [42] })).errors).toEqual([
+        'participants',
+      ]);
     });
 
     it('rejects an invalid date, an empty title and a non-list of participants', async () => {

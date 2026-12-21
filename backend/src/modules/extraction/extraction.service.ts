@@ -21,8 +21,13 @@ import {
   localDay,
   meetingReferenceDay,
 } from '../../common/dates';
+import {
+  TaskNotificationsService,
+  type NotifySummary,
+} from '../mail/task-notifications.service';
 import { Meeting, MeetingStatus } from '../meetings/meeting.entity';
 import { MeetingsService } from '../meetings/meetings.service';
+import { matchParticipant, type Participant } from '../meetings/participants';
 import { TranscriptsService } from '../meetings/transcripts.service';
 import { Task } from '../tasks/task.entity';
 import { TrelloService, type TrelloSendResult } from '../trello/trello.service';
@@ -48,8 +53,11 @@ export type MeetingResults = {
   tasks: Task[];
 };
 
-// POST /meetings/:id/review also says what happened on Trello
-export type ReviewResult = MeetingResults & { trello: TrelloSendResult };
+// POST /meetings/:id/review also says what happened on Trello, and who gets an email
+export type ReviewResult = MeetingResults & {
+  trello: TrelloSendResult;
+  notifications: NotifySummary;
+};
 
 const EDITABLE_FIELDS = [
   'title',
@@ -72,6 +80,7 @@ export class ExtractionService {
     private readonly transcriptsService: TranscriptsService,
     private readonly aiClient: AiClientService,
     private readonly trelloService: TrelloService,
+    private readonly notifications: TaskNotificationsService,
     @InjectRepository(Meeting)
     private readonly meetingsRepository: Repository<Meeting>,
     @InjectRepository(Decision)
@@ -138,7 +147,8 @@ export class ExtractionService {
           meeting.startedAt ?? meeting.createdAt
         ).toISOString(),
         timezone: DEFAULT_TIMEZONE,
-        participants: meeting.participants,
+        // The AI matches spoken names; the emails stay here (assignees are matched on approval)
+        participants: meeting.participants.map((p) => p.name),
         transcript: segments.map((s) => ({
           speaker: s.speaker,
           text: s.text,
@@ -284,7 +294,13 @@ export class ExtractionService {
     try {
       const final = await this.resume(meetingId, review);
       await this.dataSource.transaction((manager) =>
-        this.applyFinal(manager, meetingId, proposed, final),
+        this.applyFinal(
+          manager,
+          meetingId,
+          proposed,
+          final,
+          meeting.participants ?? [],
+        ),
       );
     } finally {
       this.reviewing.delete(meetingId);
@@ -296,7 +312,26 @@ export class ExtractionService {
       userId,
       { trelloTarget: dto.trelloTarget, newBoardName: dto.newBoardName },
     );
-    return { ...(await this.getResults(userId, meetingId)), trello };
+    // The emails go after the cards (they link them), in the background: the response does not wait.
+    // A failure is stored on the task (notifyError), never on the review.
+    const notifications = await this.notifications.prepare(meetingId, userId);
+    if (
+      notifications.status === 'queued' ||
+      notifications.missingEmail.length
+    ) {
+      this.notifications
+        .notifyMeeting(meetingId, userId)
+        .catch((error: unknown) =>
+          this.logger.error(
+            `Emails of meeting ${meetingId} failed: ${error instanceof Error ? error.message : String(error)}`,
+          ),
+        );
+    }
+    return {
+      ...(await this.getResults(userId, meetingId)),
+      trello,
+      notifications,
+    };
   }
 
   // Every proposed task exactly once; edited fields are only sent with "edit"
@@ -365,6 +400,7 @@ export class ExtractionService {
     meetingId: string,
     proposed: Task[],
     final: AiFinalResult,
+    participants: Participant[],
   ): Promise<void> {
     const byPosition = new Map(proposed.map((task) => [task.position, task]));
     for (const approved of final.approved) {
@@ -374,7 +410,11 @@ export class ExtractionService {
         title: approved.title.slice(0, 300),
         description: approved.description,
         assigneeName: approved.assigneeName?.slice(0, 200) ?? null,
-        assigneeEmail: approved.assigneeEmail?.slice(0, 254) ?? null,
+        // An email given in the review wins, else the matching participant's ("Saoussen" ↔ "Saoussen Mraihi")
+        assigneeEmail:
+          approved.assigneeEmail?.slice(0, 254) ??
+          matchParticipant(approved.assigneeName, participants)?.email ??
+          null,
         dueDate: approved.dueDate,
         status: 'todo',
       });

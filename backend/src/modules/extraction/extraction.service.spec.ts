@@ -16,6 +16,7 @@ import { Meeting } from '../meetings/meeting.entity';
 import { MeetingsService } from '../meetings/meetings.service';
 import { TranscriptsService } from '../meetings/transcripts.service';
 import { Task } from '../tasks/task.entity';
+import { TaskNotificationsService } from '../mail/task-notifications.service';
 import { TrelloService } from '../trello/trello.service';
 import { Decision } from './decision.entity';
 import { EXTRACTION_ERRORS, ExtractionService } from './extraction.service';
@@ -36,7 +37,7 @@ describe('ExtractionService', () => {
       status: 'processing',
       language: 'fr',
       meetingDate: '2026-12-07',
-      participants: ['Adam'],
+      participants: [{ name: 'Adam' }],
       startedAt: new Date('2026-12-07T09:00:00Z'),
       createdAt: new Date('2026-12-07T08:00:00Z'),
       summary: null,
@@ -72,6 +73,8 @@ describe('ExtractionService', () => {
   const transcriptsService = { findForMeeting: jest.fn() };
   const aiClient = { extract: jest.fn(), resume: jest.fn() };
   const trelloService = { sendApprovedTasks: jest.fn() };
+  const notifications = { prepare: jest.fn(), notifyMeeting: jest.fn() };
+  const queued = { status: 'queued', recipients: 1, missingEmail: [] };
   const meetingsRepository = { update: jest.fn(), findOneByOrFail: jest.fn() };
   const decisionsRepository = { find: jest.fn() };
   const tasksRepository = { find: jest.fn() };
@@ -89,6 +92,8 @@ describe('ExtractionService', () => {
     ]);
     decisionsRepository.find.mockResolvedValue([]);
     tasksRepository.find.mockResolvedValue([]);
+    notifications.prepare.mockResolvedValue(queued);
+    notifications.notifyMeeting.mockResolvedValue({ sent: 1, failed: 0 });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -97,6 +102,7 @@ describe('ExtractionService', () => {
         { provide: TranscriptsService, useValue: transcriptsService },
         { provide: AiClientService, useValue: aiClient },
         { provide: TrelloService, useValue: trelloService },
+        { provide: TaskNotificationsService, useValue: notifications },
         { provide: getRepositoryToken(Meeting), useValue: meetingsRepository },
         {
           provide: getRepositoryToken(Decision),
@@ -462,6 +468,97 @@ describe('ExtractionService', () => {
       expect(result.trello).toEqual(sent);
     });
 
+    it('matches each assignee to a participant email (accents, case, first name)', async () => {
+      meetingsService.findOne.mockResolvedValue(
+        meeting({
+          status: 'to_review',
+          participants: [
+            { name: 'Saoussen Mraihi', email: 'saoussen@example.com' },
+            { name: 'Fériel', email: 'feriel@example.com' },
+            { name: 'Adam' },
+          ],
+        }),
+      );
+      aiClient.resume.mockResolvedValue({
+        summary: 'S',
+        decisions: [],
+        approved: [
+          { ...aiTask('A'), assigneeName: 'saoussen', index: 0 },
+          { ...aiTask('B'), assigneeName: '  FERIEL ', index: 1 },
+          { ...aiTask('C'), assigneeName: 'Adam', index: 2 },
+        ],
+        rejected: [],
+      });
+
+      await service.review(ME, MEETING_ID, {
+        tasks: [
+          { id: T0, action: 'approve' },
+          { id: T1, action: 'approve' },
+          { id: T2, action: 'approve' },
+        ],
+      });
+
+      const emailOf = (id: string) =>
+        (
+          manager.update.mock.calls.find(
+            ([entity, key]) => entity === Task && key === id,
+          ) as [unknown, unknown, { assigneeEmail: string | null }]
+        )[2].assigneeEmail;
+      expect(emailOf(T0)).toBe('saoussen@example.com');
+      expect(emailOf(T1)).toBe('feriel@example.com');
+      expect(emailOf(T2)).toBeNull(); // Adam has no email
+    });
+
+    it('queues the emails after Trello, without waiting for them', async () => {
+      aiClient.resume.mockResolvedValue({
+        summary: 'S',
+        decisions: [],
+        approved: [{ ...aiTask('Task 0'), index: 0 }],
+        rejected: [1, 2],
+      });
+      trelloService.sendApprovedTasks.mockResolvedValue({ status: 'sent' });
+      // The emails never finish: the review answers anyway
+      notifications.notifyMeeting.mockReturnValue(new Promise(() => {}));
+
+      const result = await service.review(ME, MEETING_ID, {
+        tasks: [
+          { id: T0, action: 'approve' },
+          { id: T1, action: 'reject' },
+          { id: T2, action: 'reject' },
+        ],
+      });
+
+      expect(result.notifications).toEqual(queued);
+      expect(notifications.notifyMeeting).toHaveBeenCalledWith(MEETING_ID, ME);
+      expect(
+        trelloService.sendApprovedTasks.mock.invocationCallOrder[0],
+      ).toBeLessThan(notifications.notifyMeeting.mock.invocationCallOrder[0]);
+    });
+
+    it('still succeeds when the emails fail', async () => {
+      aiClient.resume.mockResolvedValue({
+        summary: 'S',
+        decisions: [],
+        approved: [{ ...aiTask('Task 0'), index: 0 }],
+        rejected: [1, 2],
+      });
+      trelloService.sendApprovedTasks.mockResolvedValue({ status: 'sent' });
+      notifications.notifyMeeting.mockRejectedValue(new Error('SMTP down'));
+
+      await expect(
+        service.review(ME, MEETING_ID, {
+          tasks: [
+            { id: T0, action: 'approve' },
+            { id: T1, action: 'reject' },
+            { id: T2, action: 'reject' },
+          ],
+        }),
+      ).resolves.toMatchObject({ notifications: queued });
+      expect(manager.update).toHaveBeenCalledWith(Meeting, MEETING_ID, {
+        status: 'done',
+      });
+    });
+
     it('does not call Trello when the review fails', async () => {
       aiClient.resume.mockRejectedValue(new AiServiceUnavailableError('down'));
 
@@ -475,6 +572,7 @@ describe('ExtractionService', () => {
         }),
       ).rejects.toThrow(ServiceUnavailableException);
       expect(trelloService.sendApprovedTasks).not.toHaveBeenCalled();
+      expect(notifications.notifyMeeting).not.toHaveBeenCalled();
     });
 
     it('changes nothing when the ai-service cannot resume (503)', async () => {

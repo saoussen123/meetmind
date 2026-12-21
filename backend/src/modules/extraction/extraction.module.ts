@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiClientModule } from '../ai-client/ai-client.module';
 import { Meeting } from '../meetings/meeting.entity';
+import { MailModule } from '../mail/mail.module';
 import { MeetingsModule } from '../meetings/meetings.module';
 import { Task } from '../tasks/task.entity';
 import { TrelloModule } from '../trello/trello.module';
@@ -16,6 +17,7 @@ import { ExtractionService } from './extraction.service';
     MeetingsModule,
     AiClientModule,
     TrelloModule,
+    MailModule,
   ],
   controllers: [ExtractionController],
   providers: [ExtractionService],

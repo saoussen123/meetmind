@@ -18,6 +18,9 @@ export type MeetingStatus = "draft" | "recording" | "processing" | "to_review" |
 // Spoken languages of the live transcription (MEETING_LANGUAGES in the backend)
 export type MeetingLanguage = "en" | "fr" | "ar";
 
+// A meeting participant: the email is used to notify them of their tasks
+export type Participant = { name: string; email?: string };
+
 // A meeting as returned by the /meetings routes (backend/src/modules/meetings/meeting.entity.ts)
 export type ApiMeeting = {
     id: string;
@@ -25,7 +28,7 @@ export type ApiMeeting = {
     status: MeetingStatus;
     language: MeetingLanguage;
     meetingDate: string | null; // "YYYY-MM-DD", the planned day chosen by the user
-    participants: string[]; // names or emails
+    participants: Participant[];
     summary: string | null; // written by the AI extraction
     errorMessage: string | null; // why the last extraction failed (status "error"); null otherwise
     startedAt: string | null; // ISO date-time, set when the recording starts
@@ -69,7 +72,7 @@ export type MeetingInput = {
     title: string;
     language: MeetingLanguage;
     meetingDate: string | null;
-    participants: string[];
+    participants: Participant[];
 };
 
 // A row of MeetingsTable and of the dashboard lists (built by lib/meetings.ts → toMeetingRow)
@@ -145,6 +148,9 @@ export type ApiTask = {
     trelloCardUrl: string | null;
     sentToTrelloAt: string | null;
     trelloError: string | null;
+    // Email to the assignee: when it was sent, or why it failed (resend with POST /tasks/:id/notify)
+    notifiedAt: string | null;
+    notifyError: string | null;
     // date: the planned day (YYYY-MM-DD), else when the recording started / the meeting was created
     meeting: { id: string; title: string; date: string };
 };
@@ -225,8 +231,19 @@ export type TrelloSendResult = {
     error: string | null;
 };
 
+// The emails of a review (sent in the background after the response)
+export type NotifySummary = {
+    // queued: being sent · none: nobody to email · disabled: turned off in Settings · not_configured: no SMTP server
+    status: "queued" | "none" | "disabled" | "not_configured";
+    recipients: number; // distinct people emailed
+    missingEmail: string[]; // assignees with no email in the participants
+};
+
 // POST /meetings/:id/review
-export type ReviewResult = MeetingResults & { trello: TrelloSendResult };
+export type ReviewResult = MeetingResults & { trello: TrelloSendResult; notifications: NotifySummary };
+
+// GET / PATCH /users/me/settings
+export type UserSettings = { emailAssignees: boolean };
 
 // GET /trello/recent: the last tasks sent, newest first
 export type TrelloRecent = {

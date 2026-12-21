@@ -8,13 +8,19 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
+import { ParticipantDto } from './dto/meeting-fields';
 import { Meeting, MeetingStatus } from './meeting.entity';
+import type { Participant } from './participants';
 
 // A meeting can be recorded while it is a draft, or again after a failed recording
 const RECORDABLE_STATUSES: MeetingStatus[] = ['draft', 'error'];
 
 // Status after the recording: "processing" (extraction comes next) or "error" when nothing was saved
 export type RecordingOutcome = Extract<MeetingStatus, 'processing' | 'error'>;
+
+// Plain objects in the jsonb column (no class instance, no empty email)
+const toStored = (participants: ParticipantDto[]): Participant[] =>
+  participants.map(({ name, email }) => (email ? { name, email } : { name }));
 
 // Every method takes the current user's id: a meeting is only visible to its creator
 @Injectable()
@@ -50,7 +56,7 @@ export class MeetingsService {
         status: 'draft',
         language: dto.language ?? 'en',
         meetingDate: dto.meetingDate ?? null,
-        participants: dto.participants ?? [],
+        participants: toStored(dto.participants ?? []),
         createdById: userId,
       }),
     );
@@ -76,7 +82,9 @@ export class MeetingsService {
     if (dto.title !== undefined) meeting.title = dto.title;
     if (dto.language !== undefined) meeting.language = dto.language;
     if (dto.meetingDate !== undefined) meeting.meetingDate = dto.meetingDate;
-    if (dto.participants !== undefined) meeting.participants = dto.participants;
+    if (dto.participants !== undefined) {
+      meeting.participants = toStored(dto.participants);
+    }
     return this.meetingsRepository.save(meeting);
   }
 

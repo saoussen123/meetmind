@@ -9,6 +9,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { User } from '../users/user.entity';
+import type { Participant } from './participants';
 
 export const MEETING_STATUSES = [
   'draft',
@@ -45,9 +46,9 @@ export class Meeting {
   @Column({ type: 'date', nullable: true })
   meetingDate: string | null;
 
-  // Names or emails typed by the user
-  @Column({ type: 'text', array: true, default: () => "'{}'" })
-  participants: string[];
+  // Typed by the user: a name, and an email to notify them of their tasks
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  participants: Participant[];
 
   // Written by the AI extraction (in the meeting language)
   @Column({ type: 'text', nullable: true })

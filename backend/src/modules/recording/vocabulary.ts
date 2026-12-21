@@ -1,28 +1,20 @@
 import type { AuthUser } from '../auth/auth.service';
+import { nameFromEmail, type Participant } from '../meetings/participants';
 
 // Speechmatics additional_vocab: names it would otherwise misspell (built by the ai-service)
 export const VOCABULARY_MAX_ENTRIES = 100;
 export const VOCABULARY_MAX_LENGTH = 100;
 
-const titleCase = (word: string) =>
-  word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
-
-// A participant is a name ("Feriel Aouida") or an email: "saoussen.mraihi@x.com" → "Saoussen Mraihi"
-export function participantName(participant: string): string | null {
-  const value = participant.trim();
+// A participant's spoken name ("Feriel Aouida"); a name typed as an email: "saoussen.mraihi@example.com" → "Saoussen Mraihi"
+export function participantName(participant: Participant): string | null {
+  const value = participant.name.trim();
   if (!value.includes('@')) return value || null;
-  const words = value
-    .split('@')[0]
-    .replace(/[0-9]+/g, ' ')
-    .split(/[._\-+\s]+/)
-    .filter((word) => word.length >= 2)
-    .map(titleCase);
-  return words.length > 0 ? words.join(' ') : null;
+  return nameFromEmail(value);
 }
 
 // The meeting's participants and the user's own name, each full name and each word of it, without duplicates
 export function transcriptionVocabulary(
-  participants: string[],
+  participants: Participant[],
   user: Pick<AuthUser, 'firstName' | 'lastName'>,
 ): string[] {
   const names = [
