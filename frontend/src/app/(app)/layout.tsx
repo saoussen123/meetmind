@@ -15,7 +15,7 @@ export default function AppLayout({
 
                 <div className="flex flex-1 flex-wrap md:flex-nowrap">
                     {/* Sidebar reads the pathname: Next 16 needs a Suspense boundary for routes like /meetings/[id] */}
-                    <Suspense fallback={<div aria-hidden="true" className="w-full bg-aubergine md:w-24" />}>
+                    <Suspense fallback={<div aria-hidden="true" className="w-full border-b border-sidebar-border bg-sidebar md:w-24 md:border-r md:border-b-0" />}>
                         <Sidebar />
                     </Suspense>
                     <main className="min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-9">{children}</main>

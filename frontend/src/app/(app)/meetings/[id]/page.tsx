@@ -128,7 +128,7 @@ function MeetingDetails() {
     if (state.status === "error") {
         return (
             <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                <p className="text-[15px] font-medium text-status-error-text">{state.message}</p>
+                <p className="text-[15px] font-medium text-danger">{state.message}</p>
                 <button
                     type="button"
                     onClick={() => {
@@ -177,7 +177,7 @@ function MeetingDetails() {
                     <button type="button" onClick={() => setModal("edit")} className="btn-outline">
                         Edit
                     </button>
-                    <button type="button" onClick={() => setModal("delete")} className="btn-outline border-status-error-text text-status-error-text hover:bg-status-error-bg">
+                    <button type="button" onClick={() => setModal("delete")} className="btn-danger-outline">
                         Delete
                     </button>
                 </div>
@@ -188,7 +188,7 @@ function MeetingDetails() {
             </p>
 
             {notice && (
-                <p role="alert" className="rounded-btn bg-status-error-bg px-4 py-2.5 text-sm font-medium text-status-error-text">
+                <p role="alert" className="rounded-btn bg-danger-soft px-4 py-2.5 text-sm font-medium text-danger">
                     {notice}
                 </p>
             )}
@@ -279,7 +279,7 @@ function SavedTranscript({ meeting, reloadKey }: { meeting: ApiMeeting; reloadKe
             </h2>
 
             {error ? (
-                <p role="alert" className="text-[15px] font-medium text-status-error-text">
+                <p role="alert" className="text-[15px] font-medium text-danger">
                     {error}
                 </p>
             ) : segments === null ? (

@@ -13,7 +13,7 @@ const features: Feature[] = [
         title: "Live transcription",
         text: "Follow who says what during the meeting, not after it.",
         points: ["Real-time text", "Speaker labels", "Pause and resume"],
-        iconClassName: "bg-violet-soft text-violet",
+        iconClassName: "bg-accent-soft text-accent",
         icon: (
             <>
                 <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -37,7 +37,7 @@ const features: Feature[] = [
         title: "Trello sync",
         text: "Your board stays up to date without copy-paste.",
         points: ["List, assignee, due date", "Link back to the meeting", "One click to open the card"],
-        iconClassName: "bg-sky-soft text-sky-dark",
+        iconClassName: "bg-primary text-on-primary",
         icon: (
             <>
                 <path d="M21 12a9 9 0 1 1-2.64-6.36" />

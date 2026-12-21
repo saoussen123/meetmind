@@ -95,7 +95,7 @@ export default function DashboardPage() {
                     <p className="page-subtitle">{summary ? reviewSubtitle(summary.toReviewCount) : " " /* keeps the line height while loading */}</p>
                 </div>
 
-                <Link href="/meetings/new" className="btn-primary text-white hover:text-white">
+                <Link href="/meetings/new" className="btn-primary">
                     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                         <path d="M12 5v14M5 12h14" />
                     </svg>
@@ -113,7 +113,7 @@ export default function DashboardPage() {
 
             {state.status === "error" && (
                 <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                    <p className="text-[15px] font-medium text-status-error-text">{state.message}</p>
+                    <p className="text-[15px] font-medium text-danger">{state.message}</p>
                     <button
                         type="button"
                         onClick={() => {
@@ -157,7 +157,7 @@ export default function DashboardPage() {
                             label="Tasks in progress"
                             value={tasksSummary.inProgress}
                             hint={`${tasksSummary.todo} to do · ${tasksSummary.done} done`}
-                            iconClassName="bg-sky-soft text-sky"
+                            iconClassName="bg-primary text-on-primary"
                             icon={
                                 <svg {...iconProps}>
                                     <path d="M21 12a9 9 0 1 1-2.64-6.36" />
@@ -168,9 +168,9 @@ export default function DashboardPage() {
                         <StatCard
                             label="Overdue tasks"
                             value={tasksSummary.overdue}
-                            valueClassName={tasksSummary.overdue > 0 ? "text-status-error-text" : "text-ink"}
+                            valueClassName={tasksSummary.overdue > 0 ? "text-danger" : "text-ink"}
                             hint={tasksSummary.overdue > 0 ? "past their due date" : "nothing overdue"}
-                            iconClassName="bg-status-error-bg text-status-error-text"
+                            iconClassName="bg-danger-soft text-danger"
                             icon={
                                 <svg {...iconProps}>
                                     <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />

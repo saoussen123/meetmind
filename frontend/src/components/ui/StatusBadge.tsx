@@ -9,7 +9,7 @@ const styles: Record<MeetingStatus, { label: string; badge: string; dot: string 
         badge: "bg-status-imported-bg text-status-imported-text",
         dot: "bg-status-imported-dot",
     },
-    // Red, like the record button (the error dot is brand-red)
+    // Red, like the record button (uses the error status tokens)
     recording: {
         label: "Recording",
         badge: "bg-status-error-bg text-status-error-text",

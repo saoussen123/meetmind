@@ -16,7 +16,7 @@ type TasksToolbarProps = {
 function chipClassName(active: boolean): string {
     return `h-9 rounded-btn px-3.5 text-sm whitespace-nowrap ${
         active
-            ? "border-[1.5px] border-ink bg-ink font-bold text-white"
+            ? "border-[1.5px] border-accent bg-accent-soft font-bold text-accent"
             : "border-[1.5px] border-line bg-surface font-semibold text-ink hover:bg-subtle"
     }`;
 }
@@ -59,7 +59,7 @@ export default function TasksToolbar({
                         value={search}
                         onChange={(e) => onSearchChange(e.target.value)}
                         placeholder="Search a task"
-                        className="input h-11 pl-10 focus:ring-violet-soft"
+                        className="input h-11 pl-10"
                     />
                 </div>
 
@@ -74,7 +74,7 @@ export default function TasksToolbar({
                                 aria-pressed={active}
                                 onClick={() => onViewChange(v.value)}
                                 className={`h-8 rounded-btn px-3 text-sm whitespace-nowrap ${
-                                    active ? "bg-surface font-bold text-ink shadow-[0_1px_2px_rgba(0,0,0,0.08)]" : "font-semibold text-muted hover:text-ink"
+                                    active ? "bg-surface font-bold text-accent shadow-[0_1px_2px_rgba(0,0,0,0.08)]" : "font-semibold text-muted hover:text-ink"
                                 }`}
                             >
                                 {v.label}

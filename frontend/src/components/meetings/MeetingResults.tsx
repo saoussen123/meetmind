@@ -34,7 +34,7 @@ export default function MeetingResults({ meeting }: { meeting: ApiMeeting }) {
 
     if (error) {
         return (
-            <p role="alert" className="card px-5 py-4 text-[15px] font-medium text-status-error-text">
+            <p role="alert" className="card px-5 py-4 text-[15px] font-medium text-danger">
                 {error}
             </p>
         );
@@ -58,7 +58,7 @@ export default function MeetingResults({ meeting }: { meeting: ApiMeeting }) {
                     <p className="text-[15px] text-status-review-text">
                         <strong className="font-bold">{plural(tasks.length, "task")}</strong> proposed by the AI. Nothing is saved until you review them.
                     </p>
-                    <Link href={`/meetings/${meeting.id}/review`} className="btn-primary text-white hover:text-white">
+                    <Link href={`/meetings/${meeting.id}/review`} className="btn-primary">
                         Review tasks
                     </Link>
                 </div>

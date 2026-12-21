@@ -21,13 +21,13 @@ type Choice = { action: ReviewAction | null; title: string; assigneeName: string
 
 const ACTIONS: { value: ReviewAction; label: string; active: string }[] = [
     { value: "approve", label: "Approve", active: "border-status-done-text bg-status-done-bg text-status-done-text" },
-    { value: "edit", label: "Edit", active: "border-violet bg-violet-soft text-violet" },
-    { value: "reject", label: "Reject", active: "border-status-error-text bg-status-error-bg text-status-error-text" },
+    { value: "edit", label: "Edit", active: "border-accent bg-accent-soft text-accent" },
+    { value: "reject", label: "Reject", active: "border-danger bg-danger-soft text-danger" },
 ];
 
 const cardBorder: Record<ReviewAction, string> = {
     approve: "border-status-done-dot/50",
-    edit: "border-violet/50",
+    edit: "border-accent/50",
     reject: "border-line opacity-70",
 };
 
@@ -107,7 +107,7 @@ function ReviewContent({ id }: { id: string }) {
     if (state.status === "error") {
         return (
             <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                <p className="text-[15px] font-medium text-status-error-text">{state.message}</p>
+                <p className="text-[15px] font-medium text-danger">{state.message}</p>
                 <button
                     type="button"
                     onClick={() => {
@@ -242,7 +242,7 @@ function ReviewContent({ id }: { id: string }) {
             )}
 
             {submitError && (
-                <p role="alert" className="rounded-btn bg-status-error-bg px-4 py-2.5 text-sm font-medium text-status-error-text">
+                <p role="alert" className="rounded-btn bg-danger-soft px-4 py-2.5 text-sm font-medium text-danger">
                     {submitError}
                 </p>
             )}

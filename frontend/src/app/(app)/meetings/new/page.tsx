@@ -74,7 +74,7 @@ export default function NewMeetingPage() {
                         <h2 className="text-lg font-bold text-ink">Recording</h2>
 
                         <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-line-strong bg-subtle px-5 py-10 text-center">
-                            <span className="flex h-[52px] w-[52px] items-center justify-center rounded-card bg-violet-soft text-ink">
+                            <span className="flex h-[52px] w-[52px] items-center justify-center rounded-card bg-accent-soft text-ink">
                                 <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <rect x="9" y="3" width="6" height="11" rx="3" />
                                     <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
@@ -91,7 +91,7 @@ export default function NewMeetingPage() {
 
                     <div className="flex flex-col gap-3 border-t border-line p-6 sm:flex-row sm:items-center sm:justify-end sm:p-7">
                         {error && (
-                            <p role="alert" className="rounded-btn bg-status-error-bg px-4 py-2.5 text-sm font-medium text-status-error-text sm:mr-auto">
+                            <p role="alert" className="rounded-btn bg-danger-soft px-4 py-2.5 text-sm font-medium text-danger sm:mr-auto">
                                 {error}
                             </p>
                         )}
@@ -118,7 +118,7 @@ export default function NewMeetingPage() {
                                     {!isLast && <span aria-hidden="true" className="absolute top-8 bottom-1 left-[13px] w-px bg-line-strong" />}
                                     <span
                                         className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                                            active ? "bg-violet text-white" : "border border-line-strong bg-surface text-muted"
+                                            active ? "bg-accent text-white" : "border border-line-strong bg-surface text-muted"
                                         }`}
                                     >
                                         {index + 1}
@@ -132,7 +132,7 @@ export default function NewMeetingPage() {
                         })}
                     </ol>
 
-                    <p className="flex gap-3 rounded-card bg-violet-soft p-4 text-sm text-ink">
+                    <p className="flex gap-3 rounded-card bg-accent-soft p-4 text-sm text-ink">
                         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0">
                             <path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" />
                             <path d="m9 12 2 2 4-4" />

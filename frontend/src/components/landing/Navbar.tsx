@@ -40,7 +40,7 @@ export default function Navbar() {
                 </nav>
 
                 {loggedIn ? (
-                    <Link href="/dashboard" className="btn-primary h-11 text-white hover:text-white">
+                    <Link href="/dashboard" className="btn-outline h-11">
                         Go to dashboard
                     </Link>
                 ) : (
@@ -48,7 +48,7 @@ export default function Navbar() {
                         <Link href="/login" className="px-2 text-[15px] font-bold text-ink hover:text-ink">
                             Sign in
                         </Link>
-                        <Link href="/register" className="btn-primary h-11 px-4 text-white hover:text-white sm:px-5">
+                        <Link href="/register" className="btn-outline h-11 px-4 sm:px-5">
                             Get started
                         </Link>
                     </div>

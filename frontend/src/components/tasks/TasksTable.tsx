@@ -52,7 +52,7 @@ export default function TasksTable({ tasks, hide, label, ...actions }: TasksTabl
                                 <button
                                     type="button"
                                     onClick={() => actions.onOpen(task)}
-                                    className={`text-left text-[15px] font-bold text-ink hover:text-violet hover:underline ${task.status === "done" ? "text-muted line-through" : ""}`}
+                                    className={`text-left text-[15px] font-bold text-ink hover:text-accent hover:underline ${task.status === "done" ? "text-muted line-through" : ""}`}
                                 >
                                     {task.title}
                                 </button>

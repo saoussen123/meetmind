@@ -114,7 +114,7 @@ export default function Recorder({ meeting, onEnded }: RecorderProps) {
                     <span
                         aria-hidden="true"
                         className={`flex h-[52px] w-[52px] items-center justify-center rounded-card ${
-                            live ? "bg-status-error-bg text-brand-red" : "bg-violet-soft text-ink"
+                            live ? "bg-danger-soft text-danger" : "bg-accent-soft text-ink"
                         }`}
                     >
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -144,28 +144,28 @@ export default function Recorder({ meeting, onEnded }: RecorderProps) {
                                 <span
                                     key={threshold}
                                     style={{ height: `${30 + index * 17}%` }}
-                                    className={`w-1.5 rounded-full transition-colors ${level >= threshold ? "bg-brand-red" : "bg-line-strong"}`}
+                                    className={`w-1.5 rounded-full transition-colors ${level >= threshold ? "bg-danger" : "bg-line-strong"}`}
                                 />
                             ))}
                         </div>
                         <span role="timer" aria-label="Recording time" className="font-mono text-lg text-ink">
                             {formatDuration(elapsed)}
                         </span>
-                        <button type="button" onClick={stop} disabled={phase === "stopping"} className="btn-outline disabled:opacity-60">
-                            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[2px] bg-ink" />
+                        <button type="button" onClick={stop} disabled={phase === "stopping"} className="btn-danger disabled:opacity-60">
+                            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[2px] bg-white" />
                             {phase === "stopping" ? "Stopping…" : "Stop"}
                         </button>
                     </div>
                 ) : (
                     <button type="button" onClick={start} disabled={phase === "starting"} className="btn-primary disabled:opacity-60">
-                        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-white" />
+                        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-danger" />
                         {phase === "starting" ? "Connecting…" : "Start recording"}
                     </button>
                 )}
             </div>
 
             {error && (
-                <p role="alert" className="rounded-btn bg-status-error-bg px-4 py-2.5 text-sm font-medium text-status-error-text">
+                <p role="alert" className="rounded-btn bg-danger-soft px-4 py-2.5 text-sm font-medium text-danger">
                     {error}
                 </p>
             )}

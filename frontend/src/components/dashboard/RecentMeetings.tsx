@@ -12,7 +12,7 @@ export default function RecentMeetings({ meetings }: { meetings: Meeting[] }) {
             {meetings.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 border-t border-line px-6 py-8 text-center">
                     <p className="text-[15px] text-muted">No meetings yet</p>
-                    <Link href="/meetings/new" className="btn-primary h-10 px-4 text-white hover:text-white">
+                    <Link href="/meetings/new" className="btn-outline h-10 px-4">
                         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                             <path d="M12 5v14M5 12h14" />
                         </svg>

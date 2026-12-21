@@ -19,7 +19,7 @@ export default function Logo({ size = "md", withText = true, href }: LogoProps) 
     const logo = (
         <div className="flex items-center gap-2.5">
             <div
-                className="relative flex items-center justify-center rounded-lg bg-aubergine"
+                className="relative flex items-center justify-center rounded-lg bg-accent"
                 style={{ width: s.box, height: s.box }}
             >
                 <svg
@@ -28,7 +28,7 @@ export default function Logo({ size = "md", withText = true, href }: LogoProps) 
                     height={s.icon}
                     viewBox="0 0 24 24"
                     fill="none"
-                    stroke="#FFFFFF"
+                    stroke="var(--color-surface)"
                     strokeWidth={2.4}
                     strokeLinecap="round"
                 >
@@ -37,7 +37,7 @@ export default function Logo({ size = "md", withText = true, href }: LogoProps) 
                     <path d="M14 9v6" />
                 </svg>
                 <span
-                    className="absolute rounded-full bg-brand-red"
+                    className="absolute rounded-full bg-primary"
                     style={{ width: s.dot, height: s.dot, top: s.dotOffset, right: s.dotOffset }}
                 />
             </div>

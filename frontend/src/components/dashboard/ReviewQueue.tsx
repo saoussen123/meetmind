@@ -26,7 +26,7 @@ export default function ReviewQueue({ meetings, count }: ReviewQueueProps) {
                 <ul>
                     {meetings.map((m) => (
                         <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line px-6 py-4">
-                            <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-btn bg-violet-soft text-violet">
+                            <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-btn bg-accent-soft text-accent">
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <rect x="9" y="3" width="6" height="11" rx="3" />
                                     <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
@@ -54,7 +54,7 @@ export default function ReviewQueue({ meetings, count }: ReviewQueueProps) {
                                 <Link
                                     href={`/meetings/${m.id}/review`}
                                     aria-label={`Review ${m.title}`}
-                                    className="btn-outline h-10 px-4 hover:text-aubergine"
+                                    className="btn-outline h-10 px-4"
                                 >
                                     Review
                                 </Link>

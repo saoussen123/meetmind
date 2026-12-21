@@ -8,7 +8,7 @@ export default function CtaBanner() {
                     Ready for your next meeting?
                 </h2>
                 <p className="text-base text-muted sm:text-[17px]">Create your account and record your first meeting in a minute.</p>
-                <Link href="/register" className="btn-primary mt-4 h-12 px-6 text-white hover:text-white">
+                <Link href="/register" className="btn-outline mt-4 h-12 px-6">
                     Get started — it&apos;s free
                 </Link>
             </div>

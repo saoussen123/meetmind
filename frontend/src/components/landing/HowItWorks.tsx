@@ -13,7 +13,7 @@ const steps: Step[] = [
         number: "01",
         title: "Start recording",
         text: "Click Record when the meeting starts. Pause or stop at any time.",
-        iconClassName: "bg-status-error-bg text-status-error-text",
+        iconClassName: "bg-danger-soft text-danger",
         icon: (
             <>
                 <circle cx="12" cy="12" r="8" />
@@ -25,7 +25,7 @@ const steps: Step[] = [
         number: "02",
         title: "Live transcription",
         text: "The text appears in real time, speaker by speaker, while people talk.",
-        iconClassName: "bg-violet-soft text-violet",
+        iconClassName: "bg-accent-soft text-accent",
         icon: <path d="M5 7h14M5 12h10M5 17h12" />,
     },
     {
@@ -44,7 +44,7 @@ const steps: Step[] = [
         number: "04",
         title: "Sent to Trello",
         text: "Approved tasks become Trello cards with list, assignee and due date.",
-        iconClassName: "bg-sky-soft text-sky-dark",
+        iconClassName: "bg-primary text-on-primary",
         icon: (
             <>
                 <rect x="3" y="3" width="18" height="18" rx="3" />
