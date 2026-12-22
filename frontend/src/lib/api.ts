@@ -20,6 +20,7 @@ import type {
     TrelloStatus,
     TrelloTarget,
     User,
+    UserSettings,
 } from "@/types";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
@@ -203,6 +204,19 @@ export function setTrelloTarget(target: TrelloTarget): Promise<TrelloStatus> {
 // A new board with 5 lists (Backlog → Done); its "To Do" list becomes the default target
 export function createTrelloBoard(name: string): Promise<CreatedBoard> {
     return apiPost<CreatedBoard>("/trello/boards", { name });
+}
+
+// (Re)sends the email to a task's assignee: the task comes back with notifiedAt or its error
+export function notifyTask(id: string): Promise<ApiTask> {
+    return apiPost<ApiTask>(`/tasks/${id}/notify`, {});
+}
+
+export function getUserSettings(): Promise<UserSettings> {
+    return apiGet<UserSettings>("/users/me/settings");
+}
+
+export function updateUserSettings(changes: Partial<UserSettings>): Promise<UserSettings> {
+    return apiPatch<UserSettings>("/users/me/settings", changes);
 }
 
 // Sends (or retries) one approved task: the task comes back with its card URL or its error

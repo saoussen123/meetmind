@@ -2,7 +2,8 @@
 
 import { useId, useState } from "react";
 import { LANGUAGE_OPTIONS } from "@/lib/meetings";
-import type { MeetingInput, MeetingLanguage } from "@/types";
+import { EMAIL_MAX, PARTICIPANT_NAME_MAX, participantProblem } from "@/lib/participants";
+import type { MeetingInput, MeetingLanguage, Participant } from "@/types";
 
 type MeetingFieldsProps = {
     value: MeetingInput;
@@ -16,29 +17,23 @@ type MeetingFieldsProps = {
 // Title, date, language and participants: shared by /meetings/new and the edit modal
 export default function MeetingFields({ value, onChange, titleInvalid = false, languageLocked = false }: MeetingFieldsProps) {
     const id = useId();
-    const [participantInput, setParticipantInput] = useState("");
-    // Never undefined, even if a caller passes a partial meeting
-    const participants = value.participants ?? [];
+    // Never undefined, even if a caller passes a partial meeting. Always one row to type in.
+    const participants: Participant[] = value.participants?.length ? value.participants : [{ name: "" }];
+    // Rows whose email field was left: their error shows (not while typing)
+    const [touched, setTouched] = useState<Set<number>>(() => new Set());
 
     function update(changes: Partial<MeetingInput>) {
         onChange({ ...value, ...changes });
     }
 
-    function addParticipant() {
-        const participant = participantInput.trim().replace(/,$/, "");
-        if (participant && !participants.includes(participant)) {
-            update({ participants: [...participants, participant] });
-        }
-        setParticipantInput("");
+    function updateParticipant(index: number, changes: Partial<Participant>) {
+        update({ participants: participants.map((p, i) => (i === index ? { ...p, ...changes } : p)) });
     }
 
-    function handleParticipantKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-        if (e.key === "Enter" || e.key === ",") {
-            e.preventDefault();
-            addParticipant();
-        } else if (e.key === "Backspace" && !participantInput && participants.length > 0) {
-            update({ participants: participants.slice(0, -1) });
-        }
+    function removeParticipant(index: number) {
+        update({ participants: participants.filter((_, i) => i !== index) });
+        // The rows after it move up
+        setTouched(new Set([...touched].filter((i) => i !== index).map((i) => (i > index ? i - 1 : i))));
     }
 
     return (
@@ -92,33 +87,65 @@ export default function MeetingFields({ value, onChange, titleInvalid = false, l
                 </div>
             </div>
 
-            <div className="flex flex-col gap-2">
-                <label htmlFor={`${id}-participants`} className="label">Participants</label>
-                <div className="flex min-h-[46px] flex-wrap items-center gap-2 rounded-btn border border-line-strong bg-surface px-2 py-1.5 focus-within:border-accent focus-within:ring-[3px] focus-within:ring-accent-soft">
-                    {participants.map((participant) => (
-                        <span key={participant} className="inline-flex items-center gap-1.5 rounded-badge bg-accent-soft px-2.5 py-1 text-sm font-semibold text-ink">
-                            {participant}
-                            <button
-                                type="button"
-                                onClick={() => update({ participants: participants.filter((p) => p !== participant) })}
-                                aria-label={`Remove ${participant}`}
-                                className="text-muted hover:text-ink"
-                            >
-                                ×
-                            </button>
-                        </span>
-                    ))}
-                    <input
-                        id={`${id}-participants`}
-                        value={participantInput}
-                        onChange={(e) => setParticipantInput(e.target.value)}
-                        onKeyDown={handleParticipantKeyDown}
-                        onBlur={addParticipant}
-                        placeholder="Add an email…"
-                        className="min-w-[160px] flex-1 bg-transparent px-1.5 text-[15px] text-ink placeholder:text-muted focus:outline-none"
-                    />
-                </div>
-            </div>
+            <fieldset className="flex flex-col gap-2">
+                <legend className="label">Participants</legend>
+                <p id={`${id}-participants-hint`} className="text-[13px] text-muted">
+                    Add their email to send each person their tasks once you approve them.
+                </p>
+                <ul className="flex flex-col gap-2">
+                    {participants.map((participant, index) => {
+                        const problem = touched.has(index) ? participantProblem(participant) : null;
+                        const errorId = `${id}-participant-${index}-error`;
+                        const label = participant.name.trim() || `participant ${index + 1}`;
+                        return (
+                            <li key={index} className="flex flex-col gap-1">
+                                <div className="flex items-start gap-2">
+                                    <input
+                                        value={participant.name}
+                                        onChange={(e) => updateParticipant(index, { name: e.target.value })}
+                                        placeholder="Name"
+                                        aria-label={`Name of participant ${index + 1}`}
+                                        maxLength={PARTICIPANT_NAME_MAX}
+                                        className="input min-w-0 flex-1"
+                                    />
+                                    <input
+                                        type="email"
+                                        value={participant.email ?? ""}
+                                        onChange={(e) => updateParticipant(index, { email: e.target.value })}
+                                        onBlur={() => setTouched(new Set(touched).add(index))}
+                                        placeholder="Email (optional)"
+                                        aria-label={`Email of ${label}`}
+                                        aria-invalid={Boolean(problem)}
+                                        aria-describedby={problem ? errorId : `${id}-participants-hint`}
+                                        maxLength={EMAIL_MAX}
+                                        className="input min-w-0 flex-1"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => removeParticipant(index)}
+                                        aria-label={`Remove ${label}`}
+                                        className="flex h-[46px] w-10 shrink-0 items-center justify-center rounded-btn text-xl text-muted hover:bg-subtle hover:text-ink"
+                                    >
+                                        ×
+                                    </button>
+                                </div>
+                                {problem && (
+                                    <p id={errorId} className="text-[13px] font-medium text-danger">
+                                        {problem}
+                                    </p>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+                <button
+                    type="button"
+                    onClick={() => update({ participants: [...participants, { name: "" }] })}
+                    className="w-fit text-sm font-semibold text-accent hover:text-accent-hover hover:underline"
+                >
+                    + Add participant
+                </button>
+            </fieldset>
         </div>
     );
 }

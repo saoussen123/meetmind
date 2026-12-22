@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import MeetingFields from "@/components/meetings/MeetingFields";
 import { ApiError, createMeeting } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
+import { prepareParticipants } from "@/lib/participants";
 import type { MeetingInput } from "@/types";
 
 // Creates the meeting as a draft (POST /meetings) with its language, date and participants,
@@ -30,11 +31,16 @@ export default function NewMeetingPage() {
             setError("Please enter a meeting title.");
             return;
         }
+        const { participants, error: participantsError } = prepareParticipants(value.participants);
+        if (participantsError) {
+            setError(participantsError);
+            return;
+        }
 
         setError("");
         setIsSubmitting(true);
         try {
-            const meeting = await createMeeting({ ...value, title: value.title.trim() });
+            const meeting = await createMeeting({ ...value, title: value.title.trim(), participants });
             router.push(`/meetings/${meeting.id}`);
         } catch (err) {
             if (err instanceof ApiError && err.status === 401) {

@@ -110,7 +110,13 @@ describe('RecordingService', () => {
 
     it('sends the participants and the user names as vocabulary', async () => {
       meetingsService.startRecording.mockResolvedValue({
-        meeting: { ...meeting, participants: ['Feriel', 'saoussen@gmail.com'] },
+        meeting: {
+          ...meeting,
+          participants: [
+            { name: 'Feriel' },
+            { name: 'Saoussen', email: 'saoussen@example.com' },
+          ],
+        },
         previousStatus: 'draft',
       });
       await recordingService.start(

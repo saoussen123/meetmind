@@ -37,6 +37,10 @@ export class User {
   @Column({ type: 'varchar', nullable: true })
   avatarUrl: string | null;
 
+  // Settings: email each assignee when the user approves tasks
+  @Column({ type: 'boolean', default: true })
+  emailAssignees: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 

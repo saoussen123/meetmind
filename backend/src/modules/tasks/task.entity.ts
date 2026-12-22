@@ -82,6 +82,16 @@ export class Task {
   @Column({ type: 'text', nullable: true })
   trelloError: string | null;
 
+  // ===== Email to the assignee (after the approval) =====
+
+  // Not null = the assignee was emailed: never emailed twice
+  @Column({ type: 'timestamptz', nullable: true })
+  notifiedAt: Date | null;
+
+  // Why the last email failed (cleared on success)
+  @Column({ type: 'text', nullable: true })
+  notifyError: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

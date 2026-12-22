@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import EmailSettings from "@/components/settings/EmailSettings";
 import TrelloSettings from "@/components/settings/TrelloSettings";
 import { clearSession } from "@/lib/auth";
 
@@ -37,7 +38,7 @@ export default function SettingsPage() {
         <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-1">
                 <h1 className="page-title">Settings</h1>
-                <p className="page-subtitle">Connect your tools to MeetMind.</p>
+                <p className="page-subtitle">Connect your tools and choose who MeetMind notifies.</p>
             </div>
 
             <p
@@ -52,6 +53,8 @@ export default function SettingsPage() {
             </p>
 
             <TrelloSettings onUnauthorized={handleUnauthorized} onMessage={setMessage} />
+
+            <EmailSettings onUnauthorized={handleUnauthorized} onMessage={setMessage} />
         </div>
     );
 }

@@ -2,18 +2,27 @@ import { participantName, transcriptionVocabulary } from './vocabulary';
 
 describe('transcription vocabulary', () => {
   it('turns an email into a name', () => {
-    expect(participantName('saoussen.mraihi@gmail.com')).toBe(
+    expect(participantName({ name: 'saoussen.mraihi@example.com' })).toBe(
       'Saoussen Mraihi',
     );
-    expect(participantName('feriel_aouida333@x.tn')).toBe('Feriel Aouida');
-    expect(participantName('  Feriel  ')).toBe('Feriel');
-    expect(participantName('1@x.com')).toBeNull();
+    expect(participantName({ name: 'feriel_aouida333@example.com' })).toBe(
+      'Feriel Aouida',
+    );
+    expect(
+      participantName({ name: '  Feriel  ', email: 'f@example.com' }),
+    ).toBe('Feriel');
+    expect(participantName({ name: '1@example.com' })).toBeNull();
   });
 
   it('keeps each name and each word once (case-insensitive)', () => {
     expect(
       transcriptionVocabulary(
-        ['Saoussen', 'saoussen@gmail.com', 'Feriel Aouida', 'FERIEL'],
+        [
+          { name: 'Saoussen' },
+          { name: 'saoussen@example.com' },
+          { name: 'Feriel Aouida', email: 'feriel@example.com' },
+          { name: 'FERIEL' },
+        ],
         { firstName: 'Saoussen', lastName: 'Mraihi' },
       ),
     ).toEqual([

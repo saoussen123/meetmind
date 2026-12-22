@@ -12,7 +12,47 @@ export type TaskActions = {
     onSetStatus: (task: ApiTask, status: ApprovedTaskStatus) => void;
     onRetryTrello: (task: ApiTask) => void; // after a failed send to Trello
     sendingTrelloId?: string | null; // the task being sent right now
+    onResendEmail: (task: ApiTask) => void; // after a failed email to the assignee
+    notifyingId?: string | null; // the task being emailed right now
 };
+
+const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+// A mail icon once the assignee was emailed ("Emailed on Dec 21, 2026"), or the error and "Resend email"
+function EmailCell({ task, onResendEmail, notifyingId }: Pick<TaskActions, "onResendEmail" | "notifyingId"> & { task: ApiTask }) {
+    if (task.notifiedAt) {
+        const label = `Emailed on ${dayFormat.format(new Date(task.notifiedAt))}`;
+        return (
+            <span title={label} className="inline-flex items-center text-muted">
+                <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                    <path d="m3 7 9 6 9-6" />
+                </svg>
+                <span className="sr-only">{label}</span>
+            </span>
+        );
+    }
+    if (task.notifyError) {
+        const sending = notifyingId === task.id;
+        return (
+            <span className="flex min-w-0 items-center gap-2 text-[13px]">
+                <span title={task.notifyError} className="max-w-[360px] truncate text-danger">
+                    Email not sent: {task.notifyError}
+                </span>
+                <button
+                    type="button"
+                    onClick={() => onResendEmail(task)}
+                    disabled={sending}
+                    aria-label={`Resend the email of “${task.title}”`}
+                    className="shrink-0 font-semibold text-accent hover:text-accent-hover hover:underline disabled:opacity-60"
+                >
+                    {sending ? "Sending…" : "Resend email"}
+                </button>
+            </span>
+        );
+    }
+    return null;
+}
 
 // "Trello ↗" once the card exists, or the error and "Retry" when the send failed
 function TrelloCell({ task, onRetryTrello, sendingTrelloId }: Pick<TaskActions, "onRetryTrello" | "sendingTrelloId"> & { task: ApiTask }) {
@@ -99,9 +139,10 @@ export default function TasksTable({ tasks, hide, label, ...actions }: TasksTabl
                                     {task.title}
                                 </button>
                                 {hide !== "meeting" && <div className="text-[13px] text-muted">{task.meeting.title}</div>}
-                                {(task.trelloCardUrl || task.trelloError) && (
-                                    <div className="mt-1">
+                                {(task.trelloCardUrl || task.trelloError || task.notifiedAt || task.notifyError) && (
+                                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                                         <TrelloCell task={task} onRetryTrello={actions.onRetryTrello} sendingTrelloId={actions.sendingTrelloId} />
+                                        <EmailCell task={task} onResendEmail={actions.onResendEmail} notifyingId={actions.notifyingId} />
                                     </div>
                                 )}
                             </td>

@@ -2,15 +2,18 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import type { AuthUser } from '../auth/auth.service';
+import { TaskNotificationsService } from '../mail/task-notifications.service';
 import { ListTasksQueryDto } from './dto/list-tasks.query.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import {
@@ -23,7 +26,10 @@ import {
 @Controller('tasks')
 @UseGuards(JwtAuthGuard)
 export class TasksController {
-  constructor(private readonly tasksService: TasksService) {}
+  constructor(
+    private readonly tasksService: TasksService,
+    private readonly notifications: TaskNotificationsService,
+  ) {}
 
   @Get()
   findAll(
@@ -45,5 +51,15 @@ export class TasksController {
     @Body() dto: UpdateTaskDto,
   ): Promise<TaskView> {
     return this.tasksService.update(user.id, id, dto);
+  }
+
+  // (Re)sends the email to the task's assignee, e.g. after a failure or once their email was added
+  @Post(':id/notify')
+  @HttpCode(200)
+  notify(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<TaskView> {
+    return this.notifications.resend(user.id, id);
   }
 }
