@@ -3,13 +3,12 @@
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import GoogleSignIn from "@/components/auth/GoogleSignIn";
 import Logo from "@/components/ui/Logo";
-import { API_URL, apiPost, ApiError } from "@/lib/api";
+import { apiPost, ApiError } from "@/lib/api";
 import { saveSession } from "@/lib/auth";
-import { nextFromUrl, rememberNextPath } from "@/lib/workspace";
+import { nextFromUrl } from "@/lib/workspace";
 import type { AuthResponse } from "@/types";
-
-const GOOGLE_AUTH_URL = API_URL + "/auth/google";
 
 // ?next=/invite/… read on the client (null during server rendering), without useSearchParams/Suspense
 const noSubscribe = () => () => {};
@@ -194,18 +193,7 @@ export default function RegisterPage() {
                     </button>
                 </form>
 
-                <div className="flex items-center justify-center gap-4 border-t border-line pt-6">
-                    <span className="text-[15px] text-muted">or sign up with</span>
-                    <Link href={GOOGLE_AUTH_URL} onClick={() => rememberNextPath(next)} className="btn-outline">
-                        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <circle cx="12" cy="12" r="9" />
-                            <path d="M3 12h18" />
-                            <path d="M12 3a14 14 0 0 1 0 18" />
-                            <path d="M12 3a14 14 0 0 0 0 18" />
-                        </svg>
-                        Google
-                    </Link>
-                </div>
+                <GoogleSignIn next={next} />
             </main>
         </div>
     );
