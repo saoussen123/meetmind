@@ -28,6 +28,7 @@ import {
 import { Meeting, MeetingStatus } from '../meetings/meeting.entity';
 import { MeetingsService } from '../meetings/meetings.service';
 import { matchParticipant, type Participant } from '../meetings/participants';
+import { NotificationsService } from '../notifications/notifications.service';
 import { TranscriptsService } from '../meetings/transcripts.service';
 import { Task } from '../tasks/task.entity';
 import { TrelloService, type TrelloSendResult } from '../trello/trello.service';
@@ -84,6 +85,7 @@ export class ExtractionService {
     private readonly trelloService: TrelloService,
     private readonly notifications: TaskNotificationsService,
     private readonly workspaces: WorkspacesService,
+    private readonly notificationFeed: NotificationsService,
     @InjectRepository(Meeting)
     private readonly meetingsRepository: Repository<Meeting>,
     @InjectRepository(Decision)
@@ -165,6 +167,8 @@ export class ExtractionService {
         ...result,
         tasks: this.withPlausibleDueDates(meeting, result.tasks),
       });
+      // The bell of the workspace's project managers (never throws)
+      await this.notificationFeed.meetingReady(meeting.workspaceId, meeting);
       this.logger.log(
         `Extraction done (meeting ${meetingId}: ${result.decisions.length} decisions, ${result.tasks.length} tasks)`,
       );
@@ -321,6 +325,12 @@ export class ExtractionService {
     } finally {
       this.reviewing.delete(meetingId);
     }
+    // The bell of each assignee who is a member of the workspace (never throws)
+    const approved = await this.tasksRepository.find({
+      where: { meetingId, status: 'todo' },
+      order: { position: 'ASC' },
+    });
+    await this.notificationFeed.tasksAssigned(workspaceId, approved, userId);
     // After the save: a Trello problem never fails the review (it is stored on the tasks)
     // newBoardName / trelloTarget: only for this meeting, the default board is not changed
     const trello = await this.trelloService.sendApprovedTasks(

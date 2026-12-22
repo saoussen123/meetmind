@@ -9,8 +9,8 @@ import {
 import { trim, trimOrNull } from '../../meetings/dto/meeting-fields';
 import { JOB_TITLE_MAX_LENGTH } from '../../workspaces/roles';
 
-export const NAME_MIN_LENGTH = 2;
-export const NAME_MAX_LENGTH = 60;
+const NAME_MIN_LENGTH = 2;
+const NAME_MAX_LENGTH = 60;
 
 // PATCH /users/me: only the fields sent change. Always the caller's own account (no user id is accepted).
 export class UpdateProfileDto {

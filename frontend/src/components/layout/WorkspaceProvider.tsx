@@ -41,7 +41,7 @@ type State =
 
 // /meetings/<id> and /meetings/<id>/review show one meeting, which exists in one workspace only
 // (/meetings/new is not a meeting page)
-export function isMeetingPage(pathname: string): boolean {
+function isMeetingPage(pathname: string): boolean {
     return /^\/meetings\/(?!new(\/|$))[^/]+/.test(pathname);
 }
 

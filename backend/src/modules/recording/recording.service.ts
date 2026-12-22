@@ -21,7 +21,7 @@ import { MANAGER_ONLY } from '../workspaces/roles';
 import { WorkspacesService } from '../workspaces/workspaces.service';
 
 // Audio sent by the browser: raw PCM signed 16-bit little-endian, mono, 16 kHz
-export const SAMPLE_RATE = 16_000;
+const SAMPLE_RATE = 16_000;
 // ~100 ms chunks are 3.2 KB: anything far bigger is not from our recorder
 const MAX_CHUNK_BYTES = 64 * 1024;
 

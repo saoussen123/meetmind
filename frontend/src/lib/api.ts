@@ -3,6 +3,7 @@ import { getActiveWorkspaceId } from "@/lib/workspace";
 import type {
     AcceptedInvite,
     ApiMeeting,
+    NotificationFeed,
     CreatedInvite,
     InviteInfo,
     UserProfile,
@@ -31,7 +32,7 @@ import type {
     UserSettings,
 } from "@/types";
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 export class ApiError extends Error {
     constructor(
@@ -76,7 +77,7 @@ function authHeaders(token: string | null = getToken()): Record<string, string> 
 }
 
 // no-store: the lists and counts always reflect the latest changes (e.g. a recording that just stopped)
-export function apiGet<T>(path: string, token: string | null = getToken()): Promise<T> {
+function apiGet<T>(path: string, token: string | null = getToken()): Promise<T> {
     return request<T>(path, { headers: authHeaders(token), cache: "no-store" });
 }
 
@@ -89,7 +90,7 @@ export function apiPost<T>(path: string, body: unknown): Promise<T> {
     });
 }
 
-export function apiPatch<T>(path: string, body: unknown): Promise<T> {
+function apiPatch<T>(path: string, body: unknown): Promise<T> {
     return request<T>(path, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", ...authHeaders() },
@@ -97,7 +98,7 @@ export function apiPatch<T>(path: string, body: unknown): Promise<T> {
     });
 }
 
-export function apiDelete(path: string): Promise<void> {
+function apiDelete(path: string): Promise<void> {
     return request<void>(path, { method: "DELETE", headers: authHeaders() });
 }
 
@@ -294,4 +295,14 @@ export function getProfile(): Promise<UserProfile> {
 // Only the fields sent change. name: 2–60 characters, split into first / last name by the API.
 export function updateProfile(changes: { name?: string; jobTitle?: string | null }): Promise<UserProfile> {
     return apiPatch<UserProfile>("/users/me", changes);
+}
+
+// ===== Notifications (bell) =====
+
+export function getNotifications(): Promise<NotificationFeed> {
+    return apiGet<NotificationFeed>("/notifications");
+}
+
+export function markAllNotificationsRead(): Promise<void> {
+    return apiPost<void>("/notifications/read-all", {});
 }

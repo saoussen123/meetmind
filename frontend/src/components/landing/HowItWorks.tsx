@@ -62,7 +62,7 @@ export default function HowItWorks() {
                     id="how-it-works-title"
                     eyebrow="How it works"
                     title="From conversation to Trello in four steps"
-                    subtitle="No upload, no note-taking. Hit record and let MeetMind follow the meeting with you."
+                    subtitle="Nothing to import, no note-taking. Hit record and let MeetMind follow the meeting with you."
                 />
 
                 <ol className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">

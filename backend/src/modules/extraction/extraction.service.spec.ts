@@ -17,6 +17,7 @@ import { MeetingsService } from '../meetings/meetings.service';
 import { TranscriptsService } from '../meetings/transcripts.service';
 import { Task } from '../tasks/task.entity';
 import { TaskNotificationsService } from '../mail/task-notifications.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { TrelloService } from '../trello/trello.service';
 import { WorkspacesService } from '../workspaces/workspaces.service';
 import { Decision } from './decision.entity';
@@ -78,6 +79,10 @@ describe('ExtractionService', () => {
   const trelloService = { sendApprovedTasks: jest.fn() };
   const notifications = { prepare: jest.fn(), notifyMeeting: jest.fn() };
   const workspaces = { directory: jest.fn() };
+  const notificationFeed = {
+    meetingReady: jest.fn(),
+    tasksAssigned: jest.fn(),
+  };
   const queued = { status: 'queued', recipients: 1, missingEmail: [] };
   const meetingsRepository = { update: jest.fn(), findOneByOrFail: jest.fn() };
   const decisionsRepository = { find: jest.fn() };
@@ -109,6 +114,7 @@ describe('ExtractionService', () => {
         { provide: TrelloService, useValue: trelloService },
         { provide: TaskNotificationsService, useValue: notifications },
         { provide: WorkspacesService, useValue: workspaces },
+        { provide: NotificationsService, useValue: notificationFeed },
         { provide: getRepositoryToken(Meeting), useValue: meetingsRepository },
         {
           provide: getRepositoryToken(Decision),
@@ -206,6 +212,11 @@ describe('ExtractionService', () => {
         status: 'to_review',
         errorMessage: null,
       });
+      // The project managers' bell
+      expect(notificationFeed.meetingReady).toHaveBeenCalledWith(
+        WS,
+        expect.objectContaining({ id: MEETING_ID, title: 'Sprint planning' }),
+      );
     });
 
     it.each([
@@ -246,6 +257,7 @@ describe('ExtractionService', () => {
           errorMessage: message,
         });
         expect(dataSource.transaction).not.toHaveBeenCalled();
+        expect(notificationFeed.meetingReady).not.toHaveBeenCalled();
       },
     );
 
@@ -480,6 +492,45 @@ describe('ExtractionService', () => {
       expect(assigneeOf(T0)).toBe('user-feriel');
       expect(assigneeOf(T1)).toBe('user-adam');
       expect(assigneeOf(T2)).toBeNull();
+    });
+
+    it("puts the approved tasks in their assignees' bell, after the save", async () => {
+      const approvedTasks = [
+        Object.assign(task(T0, 0), {
+          status: 'todo' as const,
+          assigneeUserId: 'user-adam',
+        }),
+      ];
+      aiClient.resume.mockResolvedValue({
+        summary: 'S',
+        decisions: [],
+        approved: [{ ...aiTask('Task 0'), index: 0 }],
+        rejected: [1, 2],
+      });
+      tasksRepository.find
+        .mockResolvedValueOnce(proposed)
+        .mockResolvedValueOnce(approvedTasks);
+
+      await service.review(WS, ME, MEETING_ID, {
+        tasks: [
+          { id: T0, action: 'approve' },
+          { id: T1, action: 'reject' },
+          { id: T2, action: 'reject' },
+        ],
+      });
+
+      expect(tasksRepository.find).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          where: { meetingId: MEETING_ID, status: 'todo' },
+        }),
+      );
+      // ME is the reviewer: NotificationsService leaves them out
+      expect(notificationFeed.tasksAssigned).toHaveBeenCalledWith(
+        WS,
+        approvedTasks,
+        ME,
+      );
     });
 
     it('sends the approved tasks to Trello after the save and returns the result', async () => {

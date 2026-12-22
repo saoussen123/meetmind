@@ -29,7 +29,7 @@ export function workspaceInitials(name: string): string {
 }
 
 // Where to come back after signing in (?next=/invite/…): only a path of this site
-export function safeNextPath(next: string | null | undefined): string | null {
+function safeNextPath(next: string | null | undefined): string | null {
     if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return null;
     return next;
 }

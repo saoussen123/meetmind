@@ -12,7 +12,7 @@ import { User } from '../users/user.entity';
 import { Workspace } from '../workspaces/workspace.entity';
 import type { Participant } from './participants';
 
-export const MEETING_STATUSES = [
+const MEETING_STATUSES = [
   'draft',
   'recording',
   'processing',

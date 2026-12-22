@@ -12,6 +12,8 @@ import { randomBytes } from 'crypto';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { inviteEmail } from '../mail/invite-email';
 import { MailService, maskEmail } from '../mail/mail.service';
+import { Notification } from '../notifications/notification.entity';
+import { workspaceJoinedNotification } from '../notifications/notifications.service';
 import { User } from '../users/user.entity';
 import {
   INVITE_TTL_MS,
@@ -71,7 +73,7 @@ export type AcceptedInvite = {
   alreadyMember: boolean;
 };
 
-export const displayName = (user: {
+const displayName = (user: {
   firstName: string | null;
   lastName: string | null;
   email: string;
@@ -447,6 +449,11 @@ export class WorkspacesService {
         usedAt: now,
         usedById: user.id,
       });
+      // The new member's bell: "You were added to <workspace>"
+      await manager.insert(
+        Notification,
+        workspaceJoinedNotification(user.id, workspace),
+      );
       return {
         workspaceId: workspace.id,
         workspaceName: workspace.name,

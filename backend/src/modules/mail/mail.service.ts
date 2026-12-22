@@ -167,7 +167,7 @@ const HINTS: Record<string, string> = {
 
 // The SMTP answer itself ("550 5.1.1 … does not exist"), so the cause shows on /tasks.
 // Server answers do not contain the password; it is masked anyway if it ever appears.
-export function describeMailError(
+function describeMailError(
   error: unknown,
   secrets: string[] = [],
 ): string {

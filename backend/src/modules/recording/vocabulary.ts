@@ -2,8 +2,8 @@ import type { AuthUser } from '../auth/auth.service';
 import { nameFromEmail, type Participant } from '../meetings/participants';
 
 // Speechmatics additional_vocab: names it would otherwise misspell (built by the ai-service)
-export const VOCABULARY_MAX_ENTRIES = 100;
-export const VOCABULARY_MAX_LENGTH = 100;
+const VOCABULARY_MAX_ENTRIES = 100;
+const VOCABULARY_MAX_LENGTH = 100;
 
 // A participant's spoken name ("Feriel Aouida"); a name typed as an email: "saoussen.mraihi@example.com" → "Saoussen Mraihi"
 export function participantName(participant: Participant): string | null {

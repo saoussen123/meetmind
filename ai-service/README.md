@@ -66,18 +66,10 @@ review can come back later, even after a restart.
 
 The prompt is `app/prompts/extract_tasks.txt`. Neither the API key nor the model name is logged.
 
-## Test without the backend
+## Tests
 
-Stream a WAV file (PCM 16-bit mono, 16 kHz recommended) with the server running:
-
-```powershell
-python scripts/test_transcribe.py C:\path\to\sample.wav --language en
-```
-
-It prints the partials and the final segments as they arrive.
-
-Extraction on a sample French transcript, then a review (approve, edit, reject):
+Unit tests (no Speechmatics, Gemini or database needed), from ai-service/ with the venv active:
 
 ```powershell
-python scripts/test_extract.py
+python -m pytest
 ```

@@ -3,10 +3,7 @@ import { cacheLife } from "next/cache";
 import BackToTop from "@/components/landing/BackToTop";
 import Logo from "@/components/ui/Logo";
 
-// TODO: replace with the real contact address before going live
-const CONTACT_EMAIL = "contact@meetmind.app";
-
-type FooterLink = { label: string; href: string; kind: "anchor" | "route" | "mailto" };
+type FooterLink = { label: string; href: string; kind: "anchor" | "route" };
 
 const columns: { title: string; links: FooterLink[] }[] = [
     {
@@ -23,10 +20,6 @@ const columns: { title: string; links: FooterLink[] }[] = [
             { label: "Sign in", href: "/login", kind: "route" },
             { label: "Get started", href: "/register", kind: "route" },
         ],
-    },
-    {
-        title: "Contact",
-        links: [{ label: "Contact us", href: `mailto:${CONTACT_EMAIL}`, kind: "mailto" }],
     },
 ];
 
@@ -54,7 +47,7 @@ export default function Footer() {
                         </p>
                     </div>
 
-                    <nav aria-label="Footer" className="grid grid-cols-1 gap-10 sm:grid-cols-3 lg:col-span-3">
+                    <nav aria-label="Footer" className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:col-span-3">
                         {columns.map((column) => (
                             <div key={column.title} className="flex flex-col gap-4">
                                 <h2 className="text-xs font-bold tracking-[0.12em] text-muted uppercase">{column.title}</h2>

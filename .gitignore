@@ -1,11 +1,14 @@
 node_modules/
 .env
 .env.local
+.env.*
+!.env.example
 venv/
 uploads/
 .next/
 dist/
 __pycache__/
+.pytest_cache/
 .venv/
 *.pyc
 *.wav

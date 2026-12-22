@@ -8,7 +8,7 @@ import Navbar from "@/components/landing/Navbar";
 import Preview from "@/components/landing/Preview";
 
 export const metadata: Metadata = {
-    title: "MeetMind — Record your meeting, get your Trello tasks",
+    title: { absolute: "MeetMind — Record your meeting, get your Trello tasks" },
     description:
         "MeetMind transcribes your meeting live, extracts decisions and tasks, and sends them to Trello once you approve them.",
 };

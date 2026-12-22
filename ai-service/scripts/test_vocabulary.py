@@ -44,11 +44,3 @@ def test_start_message_vocabulary_is_optional() -> None:
     assert StartMessage.model_validate({"type": "start", "meetingId": "m1"}).vocabulary == []
     start = StartMessage.model_validate({"type": "start", "meetingId": "m1", "vocabulary": ["Saoussen", "Feriel"]})
     assert start.vocabulary == ["Saoussen", "Feriel"]
-
-
-if __name__ == "__main__":
-    tests = [value for name, value in sorted(globals().items()) if name.startswith("test_") and callable(value)]
-    for test in tests:
-        test()
-        print(f"ok  {test.__name__}")
-    print(f"{len(tests)} passed")

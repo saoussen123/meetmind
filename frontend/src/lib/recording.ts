@@ -13,7 +13,7 @@ const START_TIMEOUT_MS = 25_000;
 // After "stop" the last finals are flushed and saved
 const STOP_TIMEOUT_MS = 30_000;
 
-export type RecordingErrorCode =
+type RecordingErrorCode =
     | "mic_denied"
     | "mic_not_found"
     | "mic_error"
@@ -54,7 +54,7 @@ export function recordingErrorMessage(code: RecordingErrorCode, fallback?: strin
 
 type Ack = { ok: true; meeting: ApiMeeting } | { ok: false; code: string; message: string };
 
-export type RecordingCallbacks = {
+type RecordingCallbacks = {
     onTranscript: (event: LiveTranscriptEvent) => void;
     // The recording stopped on its own (connection lost, transcription error)
     onFailure: (failure: RecordingFailure) => void;

@@ -31,7 +31,7 @@ export function assigneeOf(task: Pick<ApiTask, "assigneeName" | "assigneeEmail">
     return task.assigneeName || task.assigneeEmail || null;
 }
 
-export type TaskGroup = { key: string; tasks: ApiTask[] };
+type TaskGroup = { key: string; tasks: ApiTask[] };
 
 // One group per assignee (case ignored), by name; "Unassigned" (assignee null) last.
 // The tasks keep the order of GET /tasks.

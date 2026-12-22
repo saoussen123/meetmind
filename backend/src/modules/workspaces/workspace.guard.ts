@@ -16,7 +16,7 @@ import {
 } from './roles';
 import { WorkspacesService } from './workspaces.service';
 
-export const WORKSPACE_HEADER = 'x-workspace-id';
+const WORKSPACE_HEADER = 'x-workspace-id';
 const ROLES_KEY = 'workspaceRoles';
 
 type WorkspaceRequest = {

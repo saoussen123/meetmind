@@ -14,7 +14,7 @@ import { Workspace } from '../workspaces/workspace.entity';
 
 // proposed: extracted by the AI, waiting for the review · rejected: refused during the review
 // todo / in_progress / done: approved tasks (sent to Trello when the user connected it)
-export const TASK_STATUSES = [
+const TASK_STATUSES = [
   'proposed',
   'todo',
   'in_progress',

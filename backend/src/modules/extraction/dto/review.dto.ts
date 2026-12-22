@@ -16,7 +16,7 @@ import { BOARD_NAME_MESSAGES } from '../../trello/dto/create-trello-board.dto';
 import { TrelloTargetDto } from '../../trello/dto/trello-target.dto';
 import { BOARD_NAME_MAX_LENGTH } from '../../trello/trello.constants';
 
-export const REVIEW_ACTIONS = ['approve', 'edit', 'reject'] as const;
+const REVIEW_ACTIONS = ['approve', 'edit', 'reject'] as const;
 export type ReviewAction = (typeof REVIEW_ACTIONS)[number];
 
 // One proposed task: the action, and with "edit" the fields that change

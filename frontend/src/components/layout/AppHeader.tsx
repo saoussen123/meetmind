@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Logo from "@/components/ui/Logo";
 import { useCurrentUser } from "@/components/layout/AuthGuard";
+import NotificationBell from "@/components/layout/NotificationBell";
 import WorkspaceSwitcher from "@/components/layout/WorkspaceSwitcher";
 import { logout } from "@/lib/auth";
 import { initialsOf } from "@/lib/people";
@@ -51,16 +52,7 @@ export default function AppHeader({ userName, userSubtitle, userInitials }: AppH
             </div>
 
             <div className="flex shrink-0 items-center gap-3.5">
-                <button
-                    type="button"
-                    aria-label="Notifications"
-                    className="flex h-11 w-11 items-center justify-center rounded-btn text-ink hover:bg-subtle"
-                >
-                    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-                    </svg>
-                </button>
+                <NotificationBell />
 
                 <div ref={menuRef} className="relative">
                     <button
