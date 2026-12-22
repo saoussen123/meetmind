@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import DeleteMeetingModal from "@/components/meetings/DeleteMeetingModal";
 import EditMeetingModal from "@/components/meetings/EditMeetingModal";
+import ExtractionStatus from "@/components/meetings/ExtractionStatus";
 import LiveTranscript from "@/components/meetings/LiveTranscript";
+import MeetingResults from "@/components/meetings/MeetingResults";
 import Recorder from "@/components/meetings/Recorder";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { ApiError, getMeeting, getTranscript } from "@/lib/api";
@@ -13,6 +15,9 @@ import { clearSession } from "@/lib/auth";
 import { formatRelativeDateTime, formatShortDate, plural } from "@/lib/dates";
 import { formatDuration, languageLabel, notifyMeetingsChanged } from "@/lib/meetings";
 import type { ApiMeeting, TranscriptSegment } from "@/types";
+
+// While the AI extraction runs ("processing"), the meeting is re-read this often
+const POLL_MS = 3000;
 
 type LoadState =
     | { status: "loading" }
@@ -69,6 +74,23 @@ function MeetingDetails() {
         };
     }, [id, router, attempt]);
 
+    // "processing": wait for the extraction to end ("to_review" or "error") without a reload
+    const processingId = state.status === "ready" && state.meeting.status === "processing" ? state.meeting.id : null;
+    useEffect(() => {
+        if (!processingId) return;
+        const timer = setInterval(() => {
+            getMeeting(processingId)
+                .then((meeting) => {
+                    if (meeting.status !== "processing") {
+                        setState({ status: "ready", meeting });
+                        notifyMeetingsChanged(); // sidebar badge ("to_review")
+                    }
+                })
+                .catch(() => undefined); // a missed poll is retried 3 s later
+        }, POLL_MS);
+        return () => clearInterval(timer);
+    }, [processingId]);
+
     useEffect(() => {
         if (!saved) return;
         const timer = setTimeout(() => setSaved(false), 4000);
@@ -122,7 +144,11 @@ function MeetingDetails() {
     }
 
     const { meeting } = state;
-    const recordable = meeting.status === "draft" || meeting.status === "error";
+    // "error" without a message: the recording failed before anything was transcribed (record again).
+    // With a message, the extraction failed: the transcript is saved, the extraction is retried instead.
+    const extractionFailed = meeting.status === "error" && Boolean(meeting.errorMessage);
+    const recordable = meeting.status === "draft" || (meeting.status === "error" && !extractionFailed);
+    const showResults = meeting.status === "to_review" || meeting.status === "done";
     const participants = meeting.participants ?? []; // absent from a backend that predates the column
 
     return (
@@ -188,6 +214,19 @@ function MeetingDetails() {
                 </div>
             )}
 
+            {(meeting.status === "processing" || extractionFailed) && (
+                <ExtractionStatus
+                    meeting={meeting}
+                    onUnauthorized={logout}
+                    onStarted={(updated) => {
+                        setNotice("");
+                        setState({ status: "ready", meeting: updated });
+                    }}
+                />
+            )}
+
+            {showResults && <MeetingResults meeting={meeting} />}
+
             {!recordable && meeting.status !== "recording" && <SavedTranscript meeting={meeting} reloadKey={attempt} />}
 
             <EditMeetingModal
@@ -235,14 +274,9 @@ function SavedTranscript({ meeting, reloadKey }: { meeting: ApiMeeting; reloadKe
 
     return (
         <section aria-labelledby="transcript-title" className="card flex flex-col gap-4 p-6 sm:p-7">
-            <div className="flex flex-col gap-1">
-                <h2 id="transcript-title" className="text-lg font-bold text-ink">
-                    Transcript
-                </h2>
-                {meeting.status === "processing" && (
-                    <p className="text-sm text-muted">The summary, decisions and tasks will appear here once the transcript is analysed.</p>
-                )}
-            </div>
+            <h2 id="transcript-title" className="text-lg font-bold text-ink">
+                Transcript
+            </h2>
 
             {error ? (
                 <p role="alert" className="text-[15px] font-medium text-status-error-text">

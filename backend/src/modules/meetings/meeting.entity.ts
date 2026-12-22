@@ -49,6 +49,15 @@ export class Meeting {
   @Column({ type: 'text', array: true, default: () => "'{}'" })
   participants: string[];
 
+  // Written by the AI extraction (in the meeting language)
+  @Column({ type: 'text', nullable: true })
+  summary: string | null;
+
+  // Why the last extraction failed (status "error"); null otherwise.
+  // A recording that failed before anything was transcribed leaves it null.
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  errorMessage: string | null;
+
   // Set when the live recording starts / stops
   @Column({ type: 'timestamptz', nullable: true })
   startedAt: Date | null;

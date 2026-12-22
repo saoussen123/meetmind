@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { And, LessThan, MoreThanOrEqual, Repository } from 'typeorm';
 import { Meeting } from '../meetings/meeting.entity';
+import { Task } from '../tasks/task.entity';
 
 // Lists on the dashboard show at most this many meetings
 export const DASHBOARD_LIST_LIMIT = 5;
@@ -10,6 +11,7 @@ export type DashboardSummary = {
   meetingsThisMonth: number;
   meetingsLastMonth: number;
   toReviewCount: number;
+  tasksToValidate: number; // proposed by the AI, waiting for the user's review
   needsReview: Meeting[]; // status to_review, newest first
   recentMeetings: Meeting[]; // any status, newest first
 };
@@ -29,6 +31,8 @@ export class DashboardService {
   constructor(
     @InjectRepository(Meeting)
     private readonly meetingsRepository: Repository<Meeting>,
+    @InjectRepository(Task)
+    private readonly tasksRepository: Repository<Task>,
   ) {}
 
   async summary(userId: string, now = new Date()): Promise<DashboardSummary> {
@@ -41,6 +45,7 @@ export class DashboardService {
       toReviewCount,
       needsReview,
       recentMeetings,
+      tasksToValidate,
     ] = await Promise.all([
       this.meetingsRepository.count({
         where: { ...mine, createdAt: MoreThanOrEqual(thisMonth) },
@@ -64,12 +69,16 @@ export class DashboardService {
         order: { createdAt: 'DESC' },
         take: DASHBOARD_LIST_LIMIT,
       }),
+      this.tasksRepository.count({
+        where: { status: 'proposed', meeting: { createdById: userId } },
+      }),
     ]);
 
     return {
       meetingsThisMonth,
       meetingsLastMonth,
       toReviewCount,
+      tasksToValidate,
       needsReview,
       recentMeetings,
     };

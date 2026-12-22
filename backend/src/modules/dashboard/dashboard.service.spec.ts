@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { And, LessThan, MoreThanOrEqual } from 'typeorm';
 import { Meeting } from '../meetings/meeting.entity';
+import { Task } from '../tasks/task.entity';
 import {
   DASHBOARD_LIST_LIMIT,
   DashboardService,
@@ -11,6 +12,7 @@ import {
 describe('DashboardService', () => {
   let dashboardService: DashboardService;
   const repository = { count: jest.fn(), find: jest.fn() };
+  const tasksRepository = { count: jest.fn() };
 
   const ME = 'user-me';
   // 7 December 2026, 21:00 local time
@@ -22,11 +24,13 @@ describe('DashboardService', () => {
     jest.resetAllMocks();
     repository.count.mockResolvedValue(0);
     repository.find.mockResolvedValue([]);
+    tasksRepository.count.mockResolvedValue(0);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DashboardService,
         { provide: getRepositoryToken(Meeting), useValue: repository },
+        { provide: getRepositoryToken(Task), useValue: tasksRepository },
       ],
     }).compile();
 
@@ -123,12 +127,23 @@ describe('DashboardService', () => {
       Promise.resolve('status' in options.where ? review : recent),
     );
 
+    tasksRepository.count.mockResolvedValue(7);
+
     await expect(dashboardService.summary(ME, NOW)).resolves.toEqual({
+      tasksToValidate: 7,
       meetingsThisMonth: 4,
       meetingsLastMonth: 2,
       toReviewCount: 1,
       needsReview: review,
       recentMeetings: recent,
+    });
+  });
+
+  it("counts the proposed tasks of the current user's meetings (tasks to validate)", async () => {
+    await dashboardService.summary(ME, NOW);
+
+    expect(tasksRepository.count).toHaveBeenCalledWith({
+      where: { status: 'proposed', meeting: { createdById: ME } },
     });
   });
 });

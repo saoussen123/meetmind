@@ -9,13 +9,15 @@ import TrelloActivity from "@/components/dashboard/TrelloActivity";
 import UpcomingDeadlines from "@/components/dashboard/UpcomingDeadlines";
 import { useCurrentUser } from "@/components/layout/AuthGuard";
 import StatCard from "@/components/meetings/StatCard";
-import { ApiError, getDashboardSummary } from "@/lib/api";
+import { ApiError, getDashboardSummary, getTasks, getTasksSummary } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { greeting, plural } from "@/lib/dates";
 import { toMeetingRow } from "@/lib/meetings";
-import type { DashboardSummary } from "@/types";
+import type { ApiTask, DashboardSummary, TasksSummary } from "@/types";
 
-type LoadState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; summary: DashboardSummary };
+type DashboardData = { summary: DashboardSummary; tasksSummary: TasksSummary; tasks: ApiTask[] };
+
+type LoadState = { status: "loading" } | { status: "error"; message: string } | ({ status: "ready" } & DashboardData);
 
 const iconProps = {
     width: 16,
@@ -27,9 +29,6 @@ const iconProps = {
     strokeLinecap: "round",
     strokeLinejoin: "round",
 } as const;
-
-// Tasks and Trello have no backend yet
-const NO_TASKS_HINT = "Available after task extraction";
 
 // "+2 vs last month" · "−1 vs last month" · "same as last month"
 function monthComparison(thisMonth: number, lastMonth: number): string {
@@ -59,9 +58,9 @@ export default function DashboardPage() {
     useEffect(() => {
         let cancelled = false;
 
-        getDashboardSummary()
-            .then((summary) => {
-                if (!cancelled) setState({ status: "ready", summary });
+        Promise.all([getDashboardSummary(), getTasksSummary(), getTasks()])
+            .then(([summary, tasksSummary, tasks]) => {
+                if (!cancelled) setState({ status: "ready", summary, tasksSummary, tasks });
             })
             .catch((error: unknown) => {
                 if (cancelled) return;
@@ -83,6 +82,7 @@ export default function DashboardPage() {
     }, [router, attempt]);
 
     const summary = state.status === "ready" ? state.summary : null;
+    const tasksSummary = state.status === "ready" ? state.tasksSummary : null;
 
     return (
         <div className="flex flex-col gap-6">
@@ -127,7 +127,7 @@ export default function DashboardPage() {
                 </div>
             )}
 
-            {summary && (
+            {summary && tasksSummary && (
                 <>
                     {/* ===== Stats ===== */}
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -144,8 +144,8 @@ export default function DashboardPage() {
                         />
                         <StatCard
                             label="Tasks to validate"
-                            value="—"
-                            hint={NO_TASKS_HINT}
+                            value={summary.tasksToValidate}
+                            hint={summary.toReviewCount > 0 ? `in ${plural(summary.toReviewCount, "meeting")}` : "nothing waiting for your review"}
                             iconClassName="bg-status-review-bg text-status-review-dot"
                             icon={
                                 <svg {...iconProps}>
@@ -155,8 +155,8 @@ export default function DashboardPage() {
                         />
                         <StatCard
                             label="Tasks in progress"
-                            value="—"
-                            hint={NO_TASKS_HINT}
+                            value={tasksSummary.inProgress}
+                            hint={`${tasksSummary.todo} to do · ${tasksSummary.done} done`}
                             iconClassName="bg-sky-soft text-sky"
                             icon={
                                 <svg {...iconProps}>
@@ -167,8 +167,9 @@ export default function DashboardPage() {
                         />
                         <StatCard
                             label="Overdue tasks"
-                            value="—"
-                            hint={NO_TASKS_HINT}
+                            value={tasksSummary.overdue}
+                            valueClassName={tasksSummary.overdue > 0 ? "text-status-error-text" : "text-ink"}
+                            hint={tasksSummary.overdue > 0 ? "past their due date" : "nothing overdue"}
                             iconClassName="bg-status-error-bg text-status-error-text"
                             icon={
                                 <svg {...iconProps}>
@@ -186,7 +187,7 @@ export default function DashboardPage() {
                             <RecentMeetings meetings={summary.recentMeetings.map(toMeetingRow)} />
                         </div>
                         <div className="flex min-w-0 flex-col gap-6">
-                            <UpcomingDeadlines />
+                            <UpcomingDeadlines tasks={state.status === "ready" ? state.tasks : []} />
                             <TrelloActivity />
                         </div>
                     </div>

@@ -12,6 +12,7 @@ import {
   AiTranscriptionStream,
 } from '../ai-client/ai-client.service';
 import type { AuthUser } from '../auth/auth.service';
+import { ExtractionService } from '../extraction/extraction.service';
 import { Meeting } from '../meetings/meeting.entity';
 import { MeetingsService } from '../meetings/meetings.service';
 import { TranscriptsService } from '../meetings/transcripts.service';
@@ -62,7 +63,8 @@ export class RecordingService {
     private readonly meetingsService: MeetingsService,
     private readonly transcriptsService: TranscriptsService,
     private readonly aiClient: AiClientService,
-  ) { }
+    private readonly extractionService: ExtractionService,
+  ) {}
 
   async start(
     socketId: string,
@@ -161,10 +163,13 @@ export class RecordingService {
     this.logger.log(
       `Recording stopped (meeting ${session.meetingId}, ${session.savedCount} segments)`,
     );
-    return this.meetingsService.finishRecording(
+    const meeting = await this.meetingsService.finishRecording(
       session.meetingId,
       'processing',
     );
+    // Not awaited: the stop answers now, the meeting becomes "to_review" or "error" later
+    this.extractionService.startInBackground(session.meetingId);
+    return meeting;
   }
 
   disconnect(socketId: string): Promise<void> {
@@ -193,6 +198,9 @@ export class RecordingService {
       `Recording interrupted (meeting ${session.meetingId}, ${session.savedCount} segments) → ${outcome}`,
     );
     await this.meetingsService.finishRecording(session.meetingId, outcome);
+    if (outcome === 'processing') {
+      this.extractionService.startInBackground(session.meetingId);
+    }
   }
 
   private onTranscript(

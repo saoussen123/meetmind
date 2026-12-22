@@ -1,0 +1,23 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AiClientModule } from '../ai-client/ai-client.module';
+import { Meeting } from '../meetings/meeting.entity';
+import { MeetingsModule } from '../meetings/meetings.module';
+import { Task } from '../tasks/task.entity';
+import { Decision } from './decision.entity';
+import { ExtractionController } from './extraction.controller';
+import { ExtractionService } from './extraction.service';
+
+// Decisions and tasks extracted by the AI, and the human review
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([Meeting, Decision, Task]),
+    MeetingsModule,
+    AiClientModule,
+  ],
+  controllers: [ExtractionController],
+  providers: [ExtractionService],
+  // Used by the recording gateway (extraction after the stop)
+  exports: [ExtractionService],
+})
+export class ExtractionModule {}
