@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -13,6 +14,9 @@ import {
   Repository,
 } from 'typeorm';
 import { localDay } from '../../common/dates';
+import { matchMember } from '../workspaces/assignee-match';
+import type { WorkspaceRole } from '../workspaces/roles';
+import { WorkspacesService } from '../workspaces/workspaces.service';
 import { ListTasksQueryDto } from './dto/list-tasks.query.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { APPROVED_TASK_STATUSES, Task } from './task.entity';
@@ -25,6 +29,8 @@ export type TaskView = {
   description: string | null;
   assigneeName: string | null;
   assigneeEmail: string | null;
+  // The workspace member it is assigned to: a "Member" may change the status of their own tasks only
+  assigneeUserId: string | null;
   dueDate: string | null; // YYYY-MM-DD
   status: TaskStatus;
   sourceQuote: string;
@@ -86,6 +92,7 @@ export function toView(task: Task): TaskView {
     description: task.description,
     assigneeName: task.assigneeName,
     assigneeEmail: task.assigneeEmail,
+    assigneeUserId: task.assigneeUserId ?? null,
     dueDate: task.dueDate,
     status: task.status,
     sourceQuote: task.sourceQuote,
@@ -105,19 +112,28 @@ export function toView(task: Task): TaskView {
   };
 }
 
-// The approved tasks (todo, in_progress, done) of the current user's meetings.
+// Who changes a task, and their role in its workspace
+export type TaskActor = { userId: string; role: WorkspaceRole };
+
+export const OWN_TASKS_ONLY =
+  'You can only change the status of the tasks assigned to you.';
+
+// The approved tasks (todo, in_progress, done) of the active workspace's meetings.
 // Proposed and rejected tasks only exist on the meeting's review.
 @Injectable()
 export class TasksService {
   constructor(
     @InjectRepository(Task)
     private readonly tasksRepository: Repository<Task>,
+    private readonly workspaces: WorkspacesService,
   ) {}
 
+  // query.mine: only the tasks assigned to currentUserId ("My tasks")
   async findAll(
-    userId: string,
+    workspaceId: string,
     query: ListTasksQueryDto = {},
     now = new Date(),
+    currentUserId?: string,
   ): Promise<TaskView[]> {
     const today = localDay(now);
 
@@ -130,9 +146,13 @@ export class TasksService {
     }
 
     const base: FindOptionsWhere<Task> = {
-      meeting: { createdById: userId },
+      workspaceId,
       status: In(statuses),
     };
+    if (query.mine) {
+      if (!currentUserId) return [];
+      base.assigneeUserId = currentUserId;
+    }
     if (query.overdue) base.dueDate = LessThan(today);
     if (query.meetingId) base.meetingId = query.meetingId;
     if (query.search) base.title = ILike(`%${escapeLike(query.search)}%`);
@@ -158,8 +178,8 @@ export class TasksService {
     return tasks.sort(compareTasks(today)).map(toView);
   }
 
-  async summary(userId: string, now = new Date()): Promise<TasksSummary> {
-    const mine = { meeting: { createdById: userId } };
+  async summary(workspaceId: string, now = new Date()): Promise<TasksSummary> {
+    const mine = { workspaceId };
     const [todo, inProgress, done, overdue] = await Promise.all([
       this.tasksRepository.count({ where: { ...mine, status: 'todo' } }),
       this.tasksRepository.count({ where: { ...mine, status: 'in_progress' } }),
@@ -175,18 +195,36 @@ export class TasksService {
     return { todo, inProgress, done, overdue };
   }
 
+  // manager: any field of any task · member: only the status, of a task assigned to them · viewer: nothing
   async update(
-    userId: string,
+    workspaceId: string,
     id: string,
     dto: UpdateTaskDto,
+    actor: TaskActor,
   ): Promise<TaskView> {
-    // Someone else's task is a 404 too, like a meeting
+    // Another workspace's task is a 404 too, like a meeting
     const task = await this.tasksRepository.findOne({
-      where: { id, meeting: { createdById: userId } },
+      where: { id, workspaceId },
       relations: { meeting: true },
     });
     if (!task) {
       throw new NotFoundException('Task not found');
+    }
+    if (actor.role === 'viewer') {
+      throw new ForbiddenException('Observers cannot change tasks.');
+    }
+    if (actor.role === 'member') {
+      const onlyStatus = Object.entries(dto).every(
+        ([field, value]) => field === 'status' || value === undefined,
+      );
+      if (!onlyStatus) {
+        throw new ForbiddenException(
+          'Only the project manager can edit a task: you can change the status of your own tasks.',
+        );
+      }
+      if (task.assigneeUserId !== actor.userId) {
+        throw new ForbiddenException(OWN_TASKS_ONLY);
+      }
     }
     if (!(APPROVED_TASK_STATUSES as readonly string[]).includes(task.status)) {
       throw new BadRequestException(
@@ -202,6 +240,14 @@ export class TasksService {
     if (dto.assigneeName !== undefined) task.assigneeName = dto.assigneeName;
     if (dto.assigneeEmail !== undefined) task.assigneeEmail = dto.assigneeEmail;
     if (dto.dueDate !== undefined) task.dueDate = dto.dueDate;
+    // A new assignee: matched again against the members
+    if (dto.assigneeName !== undefined || dto.assigneeEmail !== undefined) {
+      task.assigneeUserId = matchMember(
+        task.assigneeName,
+        task.assigneeEmail,
+        await this.workspaces.directory(workspaceId),
+      );
+    }
 
     return toView(await this.tasksRepository.save(task));
   }

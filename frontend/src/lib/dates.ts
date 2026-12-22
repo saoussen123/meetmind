@@ -20,22 +20,25 @@ export function daysFromToday(value: string, now = new Date()): number {
     return Math.round((startOfDay(parseDate(value)).getTime() - startOfDay(now).getTime()) / DAY_MS);
 }
 
-// "08/10/2026"
-export function formatNumericDate(value: string): string {
-    return parseDate(value).toLocaleDateString("en-GB");
+// All dates of the UI are in English (en-US)
+const LOCALE = "en-US";
+
+// "Mon, Dec 28, 2026"
+export function formatFullDate(value: string): string {
+    return parseDate(value).toLocaleDateString(LOCALE, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 }
 
 // "Oct 9"
 export function formatShortDate(value: string): string {
-    return parseDate(value).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return parseDate(value).toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
 }
 
-// "Today, 10:30" · "Yesterday, 15:00" · "Oct 9, 14:00" · a date without time ("2026-10-09"): "Oct 9"
+// "Today, 10:30 AM" · "Yesterday, 3:00 PM" · "Oct 9, 2:00 PM" · a date without time ("2026-10-09"): "Oct 9"
 export function formatRelativeDateTime(value: string, now = new Date()): string {
     const days = daysFromToday(value, now);
     const day = days === 0 ? "Today" : days === -1 ? "Yesterday" : formatShortDate(value);
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return day;
-    const time = parseDate(value).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    const time = parseDate(value).toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit" });
     return `${day}, ${time}`;
 }
 

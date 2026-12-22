@@ -14,12 +14,16 @@ export type TaskActions = {
     sendingTrelloId?: string | null; // the task being sent right now
     onResendEmail: (task: ApiTask) => void; // after a failed email to the assignee
     notifyingId?: string | null; // the task being emailed right now
+    // Project manager: edit, retry Trello, resend the email
+    canManage: boolean;
+    // Project manager: every task · member: the tasks assigned to them · viewer: none
+    canSetStatus: (task: ApiTask) => boolean;
 };
 
 const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 // A mail icon once the assignee was emailed ("Emailed on Dec 21, 2026"), or the error and "Resend email"
-function EmailCell({ task, onResendEmail, notifyingId }: Pick<TaskActions, "onResendEmail" | "notifyingId"> & { task: ApiTask }) {
+function EmailCell({ task, onResendEmail, notifyingId, canManage }: Pick<TaskActions, "onResendEmail" | "notifyingId" | "canManage"> & { task: ApiTask }) {
     if (task.notifiedAt) {
         const label = `Emailed on ${dayFormat.format(new Date(task.notifiedAt))}`;
         return (
@@ -39,15 +43,17 @@ function EmailCell({ task, onResendEmail, notifyingId }: Pick<TaskActions, "onRe
                 <span title={task.notifyError} className="max-w-[360px] truncate text-danger">
                     Email not sent: {task.notifyError}
                 </span>
-                <button
-                    type="button"
-                    onClick={() => onResendEmail(task)}
-                    disabled={sending}
-                    aria-label={`Resend the email of “${task.title}”`}
-                    className="shrink-0 font-semibold text-accent hover:text-accent-hover hover:underline disabled:opacity-60"
-                >
-                    {sending ? "Sending…" : "Resend email"}
-                </button>
+                {canManage && (
+                    <button
+                        type="button"
+                        onClick={() => onResendEmail(task)}
+                        disabled={sending}
+                        aria-label={`Resend the email of “${task.title}”`}
+                        className="shrink-0 font-semibold text-accent hover:text-accent-hover hover:underline disabled:opacity-60"
+                    >
+                        {sending ? "Sending…" : "Resend email"}
+                    </button>
+                )}
             </span>
         );
     }
@@ -55,7 +61,7 @@ function EmailCell({ task, onResendEmail, notifyingId }: Pick<TaskActions, "onRe
 }
 
 // "Trello ↗" once the card exists, or the error and "Retry" when the send failed
-function TrelloCell({ task, onRetryTrello, sendingTrelloId }: Pick<TaskActions, "onRetryTrello" | "sendingTrelloId"> & { task: ApiTask }) {
+function TrelloCell({ task, onRetryTrello, sendingTrelloId, canManage }: Pick<TaskActions, "onRetryTrello" | "sendingTrelloId" | "canManage"> & { task: ApiTask }) {
     if (task.trelloCardUrl) {
         return (
             <a
@@ -79,15 +85,17 @@ function TrelloCell({ task, onRetryTrello, sendingTrelloId }: Pick<TaskActions, 
                 <span title={task.trelloError} className="max-w-[360px] truncate text-danger">
                     Not sent to Trello: {task.trelloError}
                 </span>
-                <button
-                    type="button"
-                    onClick={() => onRetryTrello(task)}
-                    disabled={sending}
-                    aria-label={`Retry sending “${task.title}” to Trello`}
-                    className="shrink-0 font-semibold text-accent hover:text-accent-hover hover:underline disabled:opacity-60"
-                >
-                    {sending ? "Sending…" : "Retry"}
-                </button>
+                {canManage && (
+                    <button
+                        type="button"
+                        onClick={() => onRetryTrello(task)}
+                        disabled={sending}
+                        aria-label={`Retry sending “${task.title}” to Trello`}
+                        className="shrink-0 font-semibold text-accent hover:text-accent-hover hover:underline disabled:opacity-60"
+                    >
+                        {sending ? "Sending…" : "Retry"}
+                    </button>
+                )}
             </span>
         );
     }
@@ -102,11 +110,13 @@ type TasksTableProps = TaskActions & {
     label: string;
 };
 
-function menuItems(task: ApiTask, { onEdit, onSetStatus }: TaskActions): ActionsMenuItem[] {
+function menuItems(task: ApiTask, { onEdit, onSetStatus, canManage, canSetStatus }: TaskActions): ActionsMenuItem[] {
     const items: ActionsMenuItem[] = [];
-    if (task.status !== "in_progress") items.push({ label: "Mark as in progress", onSelect: () => onSetStatus(task, "in_progress") });
-    if (task.status !== "done") items.push({ label: "Mark as done", onSelect: () => onSetStatus(task, "done") });
-    items.push({ label: "Edit", onSelect: () => onEdit(task) });
+    if (canSetStatus(task)) {
+        if (task.status !== "in_progress") items.push({ label: "Mark as in progress", onSelect: () => onSetStatus(task, "in_progress") });
+        if (task.status !== "done") items.push({ label: "Mark as done", onSelect: () => onSetStatus(task, "done") });
+    }
+    if (canManage) items.push({ label: "Edit", onSelect: () => onEdit(task) });
     items.push({ label: "Open meeting", href: `/meetings/${task.meeting.id}` });
     return items;
 }
@@ -141,8 +151,8 @@ export default function TasksTable({ tasks, hide, label, ...actions }: TasksTabl
                                 {hide !== "meeting" && <div className="text-[13px] text-muted">{task.meeting.title}</div>}
                                 {(task.trelloCardUrl || task.trelloError || task.notifiedAt || task.notifyError) && (
                                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                                        <TrelloCell task={task} onRetryTrello={actions.onRetryTrello} sendingTrelloId={actions.sendingTrelloId} />
-                                        <EmailCell task={task} onResendEmail={actions.onResendEmail} notifyingId={actions.notifyingId} />
+                                        <TrelloCell task={task} onRetryTrello={actions.onRetryTrello} sendingTrelloId={actions.sendingTrelloId} canManage={actions.canManage} />
+                                        <EmailCell task={task} onResendEmail={actions.onResendEmail} notifyingId={actions.notifyingId} canManage={actions.canManage} />
                                     </div>
                                 )}
                             </td>

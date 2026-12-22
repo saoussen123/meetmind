@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useWorkspace } from "@/components/layout/WorkspaceProvider";
 import { getDashboardSummary } from "@/lib/api";
 import { onMeetingsChanged } from "@/lib/meetings";
 
@@ -65,6 +66,8 @@ const links = [
 
 export default function Sidebar() {
     const pathname = usePathname();
+    // The sidebar is not remounted on a workspace switch: the badge is re-read for the new one
+    const { active } = useWorkspace();
     const [toReviewCount, setToReviewCount] = useState(0);
     // Bumped when a meeting is edited or deleted on the current page
     const [changes, setChanges] = useState(0);
@@ -86,7 +89,7 @@ export default function Sidebar() {
         return () => {
             cancelled = true;
         };
-    }, [pathname, changes]);
+    }, [pathname, changes, active.id]);
 
     // Count badge on the Meetings item
     const badges: Record<string, number> = { "/meetings": toReviewCount };

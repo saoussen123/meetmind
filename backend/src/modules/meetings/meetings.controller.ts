@@ -13,6 +13,13 @@ import {
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import type { AuthUser } from '../auth/auth.service';
+import type { WorkspaceContext } from '../workspaces/roles';
+import {
+  CurrentWorkspace,
+  Roles,
+  RolesGuard,
+  WorkspaceGuard,
+} from '../workspaces/workspace.guard';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
 import { Meeting } from './meeting.entity';
@@ -20,8 +27,9 @@ import { MeetingsService } from './meetings.service';
 import { TranscriptSegment } from './transcript-segment.entity';
 import { TranscriptsService } from './transcripts.service';
 
+// The active workspace's meetings (X-Workspace-Id): every role reads, only the project manager writes
 @Controller('meetings')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, WorkspaceGuard, RolesGuard)
 export class MeetingsController {
   constructor(
     private readonly meetingsService: MeetingsService,
@@ -29,52 +37,56 @@ export class MeetingsController {
   ) {}
 
   @Get()
-  findAll(@CurrentUser() user: AuthUser): Promise<Meeting[]> {
-    return this.meetingsService.findAll(user.id);
+  findAll(@CurrentWorkspace() workspace: WorkspaceContext): Promise<Meeting[]> {
+    return this.meetingsService.findAll(workspace.workspaceId);
   }
 
   @Post()
+  @Roles('manager')
   create(
     @CurrentUser() user: AuthUser,
+    @CurrentWorkspace() workspace: WorkspaceContext,
     @Body() dto: CreateMeetingDto,
   ): Promise<Meeting> {
-    return this.meetingsService.create(user.id, dto);
+    return this.meetingsService.create(workspace.workspaceId, user.id, dto);
   }
 
   @Get(':id')
   findOne(
-    @CurrentUser() user: AuthUser,
+    @CurrentWorkspace() workspace: WorkspaceContext,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<Meeting> {
-    return this.meetingsService.findOne(user.id, id);
+    return this.meetingsService.findOne(workspace.workspaceId, id);
   }
 
   // Final segments saved during the live recording, in speaking order
   @Get(':id/transcript')
   async transcript(
-    @CurrentUser() user: AuthUser,
+    @CurrentWorkspace() workspace: WorkspaceContext,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<TranscriptSegment[]> {
-    // 404 when the meeting is not the user's
-    await this.meetingsService.findOne(user.id, id);
+    // 404 when the meeting is not in the workspace
+    await this.meetingsService.findOne(workspace.workspaceId, id);
     return this.transcriptsService.findForMeeting(id);
   }
 
   @Patch(':id')
+  @Roles('manager')
   update(
-    @CurrentUser() user: AuthUser,
+    @CurrentWorkspace() workspace: WorkspaceContext,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateMeetingDto,
   ): Promise<Meeting> {
-    return this.meetingsService.update(user.id, id, dto);
+    return this.meetingsService.update(workspace.workspaceId, id, dto);
   }
 
   @Delete(':id')
+  @Roles('manager')
   @HttpCode(204)
   remove(
-    @CurrentUser() user: AuthUser,
+    @CurrentWorkspace() workspace: WorkspaceContext,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
-    return this.meetingsService.remove(user.id, id);
+    return this.meetingsService.remove(workspace.workspaceId, id);
   }
 }

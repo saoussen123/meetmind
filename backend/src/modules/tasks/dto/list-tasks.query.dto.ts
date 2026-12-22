@@ -11,7 +11,7 @@ import { trim } from '../../meetings/dto/meeting-fields';
 import { APPROVED_TASK_STATUSES } from '../task.entity';
 import type { ApprovedTaskStatus } from '../task.entity';
 
-// GET /tasks?status=todo&assignee=Adam&meetingId=…&search=mockups&overdue=true (all optional)
+// GET /tasks?status=todo&assignee=Adam&meetingId=…&search=mockups&overdue=true&mine=true (all optional)
 export class ListTasksQueryDto {
   @IsOptional()
   @IsIn(APPROVED_TASK_STATUSES, {
@@ -44,4 +44,12 @@ export class ListTasksQueryDto {
   )
   @IsBoolean({ message: 'overdue must be true or false.' })
   overdue?: boolean;
+
+  // "My tasks": only the tasks assigned to the current user
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean({ message: 'mine must be true or false.' })
+  mine?: boolean;
 }

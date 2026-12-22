@@ -1,4 +1,5 @@
 import type { AuthResponse, User } from "@/types";
+import { clearActiveWorkspaceId } from "@/lib/workspace";
 
 const TOKEN_KEY = "meetmind_token";
 const USER_KEY = "meetmind_user";
@@ -18,9 +19,15 @@ export function getUser(): User | null {
     return raw ? (JSON.parse(raw) as User) : null;
 }
 
+// After a profile change: the stored user follows (read again on the next visit)
+export function updateStoredUser(user: User) {
+    if (localStorage.getItem(USER_KEY) !== null) localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
 export function clearSession() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    clearActiveWorkspaceId();
 }
 
 export function logout() {

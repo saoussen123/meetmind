@@ -2,7 +2,7 @@ import { DEFAULT_TIMEZONE } from '../../common/dates';
 import type { MailMessage } from './mail.service';
 
 // The MeetMind palette, inline: email clients ignore stylesheets
-const COLORS = {
+export const COLORS = {
   accent: '#5B3FB0',
   buttonBg: '#D4C6FA',
   buttonText: '#2A2245',

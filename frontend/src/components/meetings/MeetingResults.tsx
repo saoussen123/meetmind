@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useWorkspace } from "@/components/layout/WorkspaceProvider";
 import SourceQuote from "@/components/meetings/SourceQuote";
 import TaskDetails from "@/components/meetings/TaskDetails";
 import TaskStatusBadge from "@/components/meetings/TaskStatusBadge";
@@ -17,6 +18,8 @@ export default function MeetingResults({ meeting }: { meeting: ApiMeeting }) {
     const [results, setResults] = useState<Results | null>(null);
     const [error, setError] = useState("");
     const toReview = meeting.status === "to_review";
+    // Only the project manager approves or rejects the proposals
+    const { isManager } = useWorkspace();
 
     useEffect(() => {
         let cancelled = false;
@@ -56,11 +59,14 @@ export default function MeetingResults({ meeting }: { meeting: ApiMeeting }) {
             {toReview && (
                 <div className="card flex flex-wrap items-center justify-between gap-4 border-status-review-dot/40 bg-status-review-bg px-6 py-4">
                     <p className="text-[15px] text-status-review-text">
-                        <strong className="font-bold">{plural(tasks.length, "task")}</strong> proposed by the AI. Nothing is saved until you review them.
+                        <strong className="font-bold">{plural(tasks.length, "task")}</strong> proposed by the AI.{" "}
+                        {isManager ? "Nothing is saved until you review them." : "The project manager reviews them before they are saved."}
                     </p>
-                    <Link href={`/meetings/${meeting.id}/review`} className="btn-primary">
-                        Review tasks
-                    </Link>
+                    {isManager && (
+                        <Link href={`/meetings/${meeting.id}/review`} className="btn-primary">
+                            Review tasks
+                        </Link>
+                    )}
                 </div>
             )}
 

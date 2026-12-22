@@ -3,6 +3,8 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCurrentUser } from "@/components/layout/AuthGuard";
+import { useWorkspace } from "@/components/layout/WorkspaceProvider";
 import StatCard from "@/components/meetings/StatCard";
 import { AssigneeAvatar } from "@/components/tasks/Assignee";
 import EditTaskModal from "@/components/tasks/EditTaskModal";
@@ -11,7 +13,7 @@ import TasksTable, { type TaskActions } from "@/components/tasks/TasksTable";
 import TasksToolbar from "@/components/tasks/TasksToolbar";
 import { ApiError, getTasks, getTasksSummary, notifyTask, sendTaskToTrello, updateTask } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { formatNumericDate, plural } from "@/lib/dates";
+import { formatFullDate, plural } from "@/lib/dates";
 import { groupByMeeting, groupByMember, isOverdue, parseTasksView, type TasksView } from "@/lib/tasks";
 import type { ApiTask, ApprovedTaskStatus, TasksSummary } from "@/types";
 
@@ -24,7 +26,7 @@ export default function TasksPage() {
         <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-1">
                 <h1 className="page-title">Tasks</h1>
-                <p className="page-subtitle">All the tasks approved in your meetings.</p>
+                <p className="page-subtitle">All the tasks approved in the meetings of this workspace.</p>
             </div>
             {/* useSearchParams (?view=) needs a Suspense boundary */}
             <Suspense fallback={<LoadingCard />}>
@@ -55,6 +57,10 @@ function TasksContent() {
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState<ApprovedTaskStatus | "all">("all");
     const [overdueOnly, setOverdueOnly] = useState(false);
+    const user = useCurrentUser();
+    const { role, isManager } = useWorkspace();
+    // A member starts on their own tasks; the page is remounted when the workspace changes
+    const [mine, setMine] = useState(role === "member");
     const [selected, setSelected] = useState<ApiTask | null>(null);
     const [editing, setEditing] = useState<ApiTask | null>(null);
     // "Task marked as done." or an error, hidden after a few seconds
@@ -178,6 +184,9 @@ function TasksContent() {
             setEditing(task);
         },
         onSetStatus: (task, status) => void setStatus(task, status),
+        canManage: isManager,
+        // Same rule as PATCH /tasks/:id: a member moves only the tasks assigned to them, an viewer none
+        canSetStatus: (task) => isManager || (role === "member" && task.assigneeUserId === user.id),
     };
 
     if (state.status === "loading") return <LoadingCard />;
@@ -203,7 +212,11 @@ function TasksContent() {
     const { tasks, summary } = state;
     const query = search.trim().toLowerCase();
     const visible = tasks.filter(
-        (t) => (statusFilter === "all" || t.status === statusFilter) && (!overdueOnly || isOverdue(t)) && t.title.toLowerCase().includes(query),
+        (t) =>
+            (!mine || t.assigneeUserId === user.id) &&
+            (statusFilter === "all" || t.status === statusFilter) &&
+            (!overdueOnly || isOverdue(t)) &&
+            t.title.toLowerCase().includes(query),
     );
 
     return (
@@ -234,6 +247,8 @@ function TasksContent() {
                         onOverdueOnlyChange={setOverdueOnly}
                         view={view}
                         onViewChange={changeView}
+                        mine={mine}
+                        onMineChange={setMine}
                     />
 
                     <p role="status" className={message ? `text-sm font-medium ${message.error ? "text-danger" : "text-status-done-text"}` : "sr-only"}>
@@ -242,7 +257,9 @@ function TasksContent() {
 
                     {visible.length === 0 ? (
                         <div className="card px-6 py-10 text-center">
-                            <p className="text-[15px] text-muted">No tasks match these filters.</p>
+                            <p className="text-[15px] text-muted">
+                                {mine && !search && statusFilter === "all" && !overdueOnly ? "No task is assigned to you in this workspace." : "No tasks match these filters."}
+                            </p>
                         </div>
                     ) : view === "member" ? (
                         groupByMember(visible).map((group) => (
@@ -261,7 +278,7 @@ function TasksContent() {
                                 <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3.5">
                                     <div className="flex flex-wrap items-baseline gap-x-2.5">
                                         <h2 className="text-base font-bold text-ink">{group.meeting.title}</h2>
-                                        <span className="font-mono text-[13px] text-muted">{formatNumericDate(group.meeting.date)}</span>
+                                        <span className="font-mono text-[13px] text-muted">{formatFullDate(group.meeting.date)}</span>
                                         <span className="text-sm text-muted">· {plural(group.tasks.length, "task")}</span>
                                     </div>
                                     <Link href={`/meetings/${group.meeting.id}`} className="text-sm font-bold whitespace-nowrap">
@@ -282,7 +299,7 @@ function TasksContent() {
                 </>
             )}
 
-            <TaskDetailsModal task={selected} onClose={() => setSelected(null)} onEdit={actions.onEdit} />
+            <TaskDetailsModal task={selected} onClose={() => setSelected(null)} onEdit={isManager ? actions.onEdit : undefined} />
             <EditTaskModal
                 task={editing}
                 onClose={() => setEditing(null)}

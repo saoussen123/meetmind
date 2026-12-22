@@ -31,6 +31,8 @@ import { matchParticipant, type Participant } from '../meetings/participants';
 import { TranscriptsService } from '../meetings/transcripts.service';
 import { Task } from '../tasks/task.entity';
 import { TrelloService, type TrelloSendResult } from '../trello/trello.service';
+import { matchMember, type DirectoryEntry } from '../workspaces/assignee-match';
+import { WorkspacesService } from '../workspaces/workspaces.service';
 import { Decision } from './decision.entity';
 import { ReviewDto } from './dto/review.dto';
 
@@ -81,6 +83,7 @@ export class ExtractionService {
     private readonly aiClient: AiClientService,
     private readonly trelloService: TrelloService,
     private readonly notifications: TaskNotificationsService,
+    private readonly workspaces: WorkspacesService,
     @InjectRepository(Meeting)
     private readonly meetingsRepository: Repository<Meeting>,
     @InjectRepository(Decision)
@@ -97,9 +100,12 @@ export class ExtractionService {
     void this.run(meetingId);
   }
 
-  // POST /meetings/:id/extract: run or re-run the extraction of the user's meeting (in the background)
-  async requestExtraction(userId: string, meetingId: string): Promise<Meeting> {
-    const meeting = await this.meetingsService.findOne(userId, meetingId);
+  // POST /meetings/:id/extract: run or re-run the extraction of a meeting of the workspace (in the background)
+  async requestExtraction(
+    workspaceId: string,
+    meetingId: string,
+  ): Promise<Meeting> {
+    const meeting = await this.meetingsService.findOne(workspaceId, meetingId);
     if (this.extracting.has(meetingId)) {
       throw new ConflictException(
         'The extraction of this meeting is already running.',
@@ -155,7 +161,7 @@ export class ExtractionService {
           startTime: s.startTime,
         })),
       });
-      await this.saveProposals(meetingId, {
+      await this.saveProposals(meetingId, meeting.workspaceId, {
         ...result,
         tasks: this.withPlausibleDueDates(meeting, result.tasks),
       });
@@ -189,6 +195,7 @@ export class ExtractionService {
 
   private async saveProposals(
     meetingId: string,
+    workspaceId: string,
     result: AiExtractionResult,
   ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
@@ -208,6 +215,8 @@ export class ExtractionService {
         Task,
         result.tasks.map((t, position) => ({
           meetingId,
+          // A task is always in its meeting's workspace
+          workspaceId,
           position,
           title: t.title.slice(0, 300),
           description: t.description,
@@ -250,8 +259,11 @@ export class ExtractionService {
 
   // ===== Results and review =====
 
-  async getResults(userId: string, meetingId: string): Promise<MeetingResults> {
-    const meeting = await this.meetingsService.findOne(userId, meetingId);
+  async getResults(
+    workspaceId: string,
+    meetingId: string,
+  ): Promise<MeetingResults> {
+    const meeting = await this.meetingsService.findOne(workspaceId, meetingId);
     const [decisions, tasks] = await Promise.all([
       this.decisionsRepository.find({
         where: { meetingId },
@@ -271,12 +283,14 @@ export class ExtractionService {
   }
 
   // POST /meetings/:id/review: one action per proposed task → ai-service resume → final statuses
+  // workspaceId: the active workspace (the meeting must be in it) · userId: the approving project manager
   async review(
+    workspaceId: string,
     userId: string,
     meetingId: string,
     dto: ReviewDto,
   ): Promise<ReviewResult> {
-    const meeting = await this.meetingsService.findOne(userId, meetingId);
+    const meeting = await this.meetingsService.findOne(workspaceId, meetingId);
     if (meeting.status !== 'to_review') {
       throw new ConflictException('This meeting is not waiting for a review.');
     }
@@ -293,6 +307,7 @@ export class ExtractionService {
     this.reviewing.add(meetingId);
     try {
       const final = await this.resume(meetingId, review);
+      const directory = await this.workspaces.directory(workspaceId);
       await this.dataSource.transaction((manager) =>
         this.applyFinal(
           manager,
@@ -300,6 +315,7 @@ export class ExtractionService {
           proposed,
           final,
           meeting.participants ?? [],
+          directory,
         ),
       );
     } finally {
@@ -309,18 +325,23 @@ export class ExtractionService {
     // newBoardName / trelloTarget: only for this meeting, the default board is not changed
     const trello = await this.trelloService.sendApprovedTasks(
       meetingId,
+      workspaceId,
       userId,
       { trelloTarget: dto.trelloTarget, newBoardName: dto.newBoardName },
     );
     // The emails go after the cards (they link them), in the background: the response does not wait.
     // A failure is stored on the task (notifyError), never on the review.
-    const notifications = await this.notifications.prepare(meetingId, userId);
+    const notifications = await this.notifications.prepare(
+      meetingId,
+      workspaceId,
+      userId,
+    );
     if (
       notifications.status === 'queued' ||
       notifications.missingEmail.length
     ) {
       this.notifications
-        .notifyMeeting(meetingId, userId)
+        .notifyMeeting(meetingId, workspaceId, userId)
         .catch((error: unknown) =>
           this.logger.error(
             `Emails of meeting ${meetingId} failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -328,7 +349,7 @@ export class ExtractionService {
         );
     }
     return {
-      ...(await this.getResults(userId, meetingId)),
+      ...(await this.getResults(workspaceId, meetingId)),
       trello,
       notifications,
     };
@@ -394,27 +415,32 @@ export class ExtractionService {
     }
   }
 
-  // The graph's final lists are the source of truth: approved (with the edits) → todo, rejected → rejected
+  // The graph's final lists are the source of truth: approved (with the edits) → todo, rejected → rejected.
+  // Each approved task is linked to the workspace member it is assigned to (assigneeUserId), if any.
   private async applyFinal(
     manager: EntityManager,
     meetingId: string,
     proposed: Task[],
     final: AiFinalResult,
     participants: Participant[],
+    directory: DirectoryEntry[],
   ): Promise<void> {
     const byPosition = new Map(proposed.map((task) => [task.position, task]));
     for (const approved of final.approved) {
       const task = byPosition.get(approved.index);
       if (!task) continue;
+      const assigneeName = approved.assigneeName?.slice(0, 200) ?? null;
+      // An email given in the review wins, else the matching participant's ("Saoussen" ↔ "Saoussen Mraihi")
+      const assigneeEmail =
+        approved.assigneeEmail?.slice(0, 254) ??
+        matchParticipant(approved.assigneeName, participants)?.email ??
+        null;
       await manager.update(Task, task.id, {
         title: approved.title.slice(0, 300),
         description: approved.description,
-        assigneeName: approved.assigneeName?.slice(0, 200) ?? null,
-        // An email given in the review wins, else the matching participant's ("Saoussen" ↔ "Saoussen Mraihi")
-        assigneeEmail:
-          approved.assigneeEmail?.slice(0, 254) ??
-          matchParticipant(approved.assigneeName, participants)?.email ??
-          null,
+        assigneeName,
+        assigneeEmail,
+        assigneeUserId: matchMember(assigneeName, assigneeEmail, directory),
         dueDate: approved.dueDate,
         status: 'todo',
       });

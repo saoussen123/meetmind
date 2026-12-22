@@ -4,6 +4,7 @@ import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getMe } from "@/lib/api";
 import { saveSession } from "@/lib/auth";
+import { takeNextPath } from "@/lib/workspace";
 
 // The backend redirects here after Google sign-in with ?token=<jwt> (GET /auth/google/callback)
 function CallbackHandler() {
@@ -21,7 +22,8 @@ function CallbackHandler() {
         getMe(token)
             .then((user) => {
                 saveSession({ accessToken: token, user });
-                router.replace("/dashboard");
+                // Back to the invite page when the sign-in started there
+                router.replace(takeNextPath() ?? "/dashboard");
             })
             .catch(() => router.replace("/login?error=google_failed"));
     }, [router, searchParams]);

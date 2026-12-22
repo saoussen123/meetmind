@@ -5,6 +5,8 @@ type LogoProps = {
     withText?: boolean;
     // When set, the logo links there (e.g. "/" to go back to the landing page)
     href?: string;
+    // Extra classes for the "MeetMind" text (e.g. hidden on small screens)
+    textClassName?: string;
 };
 
 const sizes = {
@@ -13,7 +15,7 @@ const sizes = {
     lg: { box: 56, icon: 30, dot: 10, dotOffset: 11, text: "text-3xl" },
 };
 
-export default function Logo({ size = "md", withText = true, href }: LogoProps) {
+export default function Logo({ size = "md", withText = true, href, textClassName = "" }: LogoProps) {
     const s = sizes[size];
 
     const logo = (
@@ -43,7 +45,7 @@ export default function Logo({ size = "md", withText = true, href }: LogoProps) 
             </div>
 
             {withText && (
-                <span className={`${s.text} font-extrabold tracking-tight text-ink`}>
+                <span className={`${s.text} font-extrabold tracking-tight text-ink ${textClassName}`}>
                     MeetMind
                 </span>
             )}

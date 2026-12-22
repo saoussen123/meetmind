@@ -20,6 +20,7 @@ describe('TaskNotificationsService', () => {
   let service: TaskNotificationsService;
 
   const ME = 'user-me';
+  const WS = 'workspace-a';
   const MEETING_ID = 'meeting-1';
   const SMTP = {
     SMTP_HOST: 'smtp.example.com',
@@ -117,7 +118,7 @@ describe('TaskNotificationsService', () => {
 
   describe('notifyMeeting', () => {
     it('emails the assignee once, with the Trello card and the MeetMind link', async () => {
-      await expect(service.notifyMeeting(MEETING_ID, ME)).resolves.toEqual({
+      await expect(service.notifyMeeting(MEETING_ID, WS, ME)).resolves.toEqual({
         sent: 1,
         failed: 0,
       });
@@ -155,7 +156,7 @@ describe('TaskNotificationsService', () => {
     it('never emails a task twice (already claimed by another run)', async () => {
       tasksRepository.update.mockResolvedValue({ affected: 0 });
 
-      await expect(service.notifyMeeting(MEETING_ID, ME)).resolves.toEqual({
+      await expect(service.notifyMeeting(MEETING_ID, WS, ME)).resolves.toEqual({
         sent: 0,
         failed: 0,
       });
@@ -165,11 +166,11 @@ describe('TaskNotificationsService', () => {
     it('skips everything when SMTP is not configured', async () => {
       env.SMTP_HOST = undefined;
 
-      await service.notifyMeeting(MEETING_ID, ME);
+      await service.notifyMeeting(MEETING_ID, WS, ME);
 
       expect(tasksRepository.find).not.toHaveBeenCalled();
       expect(sendMail).not.toHaveBeenCalled();
-      await expect(service.prepare(MEETING_ID, ME)).resolves.toMatchObject({
+      await expect(service.prepare(MEETING_ID, WS, ME)).resolves.toMatchObject({
         status: 'not_configured',
       });
     });
@@ -179,10 +180,10 @@ describe('TaskNotificationsService', () => {
         owner({ emailAssignees: false }),
       );
 
-      await service.notifyMeeting(MEETING_ID, ME);
+      await service.notifyMeeting(MEETING_ID, WS, ME);
 
       expect(sendMail).not.toHaveBeenCalled();
-      await expect(service.prepare(MEETING_ID, ME)).resolves.toMatchObject({
+      await expect(service.prepare(MEETING_ID, WS, ME)).resolves.toMatchObject({
         status: 'disabled',
       });
     });
@@ -194,7 +195,7 @@ describe('TaskNotificationsService', () => {
         }),
       );
 
-      await expect(service.notifyMeeting(MEETING_ID, ME)).resolves.toEqual({
+      await expect(service.notifyMeeting(MEETING_ID, WS, ME)).resolves.toEqual({
         sent: 0,
         failed: 1,
       });
@@ -222,7 +223,7 @@ describe('TaskNotificationsService', () => {
         ),
       );
 
-      await service.notifyMeeting(MEETING_ID, ME);
+      await service.notifyMeeting(MEETING_ID, WS, ME);
 
       expect(tasksRepository.update.mock.calls.at(-1)![1]).toEqual({
         notifiedAt: null,
@@ -239,7 +240,7 @@ describe('TaskNotificationsService', () => {
         response: '550 rejected',
       });
 
-      await expect(service.notifyMeeting(MEETING_ID, ME)).resolves.toEqual({
+      await expect(service.notifyMeeting(MEETING_ID, WS, ME)).resolves.toEqual({
         sent: 0,
         failed: 1,
       });
@@ -257,7 +258,7 @@ describe('TaskNotificationsService', () => {
         }),
       ]);
 
-      await service.notifyMeeting(MEETING_ID, ME);
+      await service.notifyMeeting(MEETING_ID, WS, ME);
 
       expect(sendMail).toHaveBeenCalledWith(
         expect.objectContaining({ to: 'feriel.new@example.com' }),
@@ -278,7 +279,7 @@ describe('TaskNotificationsService', () => {
         }),
       ]);
 
-      await service.notifyMeeting(MEETING_ID, ME);
+      await service.notifyMeeting(MEETING_ID, WS, ME);
 
       expect(sendMail).not.toHaveBeenCalled();
       expect(tasksRepository.update).toHaveBeenCalledWith('task-1', {
@@ -291,7 +292,7 @@ describe('TaskNotificationsService', () => {
         task({ meeting: meeting({ language: 'fr', title: 'Point hebdo' }) }),
       ]);
 
-      await service.notifyMeeting(MEETING_ID, ME);
+      await service.notifyMeeting(MEETING_ID, WS, ME);
 
       const mail = sendMail.mock.calls[0][0];
       expect(mail.subject).toBe('Nouvelle tâche pour vous : Write the Readme');
@@ -312,7 +313,7 @@ describe('TaskNotificationsService', () => {
         task({ id: 'task-4', assigneeName: null, assigneeEmail: null }),
       ]);
 
-      await expect(service.prepare(MEETING_ID, ME)).resolves.toEqual({
+      await expect(service.prepare(MEETING_ID, WS, ME)).resolves.toEqual({
         status: 'queued',
         recipients: 1,
         missingEmail: ['Elena'],
@@ -330,7 +331,7 @@ describe('TaskNotificationsService', () => {
         task({ notifiedAt: new Date() }),
       );
 
-      await expect(service.resend(ME, 'task-1')).rejects.toThrow(
+      await expect(service.resend(WS, ME, 'task-1')).rejects.toThrow(
         ConflictException,
       );
       expect(sendMail).not.toHaveBeenCalled();
@@ -339,12 +340,12 @@ describe('TaskNotificationsService', () => {
     it('only looks in the current user meetings', async () => {
       tasksRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.resend(ME, 'task-1')).rejects.toThrow(
+      await expect(service.resend(WS, ME, 'task-1')).rejects.toThrow(
         'Task not found',
       );
       expect(tasksRepository.findOne).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'task-1', meeting: { createdById: ME } },
+          where: { id: 'task-1', workspaceId: WS },
         }),
       );
     });
@@ -354,7 +355,7 @@ describe('TaskNotificationsService', () => {
         task({ assigneeEmail: null, notifyError: 'Feriel has no email' }),
       );
 
-      await service.resend(ME, 'task-1');
+      await service.resend(WS, ME, 'task-1');
 
       expect(tasksRepository.update).toHaveBeenCalledWith(
         { id: 'task-1', notifiedAt: IsNull() },

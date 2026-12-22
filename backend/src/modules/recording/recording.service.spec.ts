@@ -11,6 +11,7 @@ import { ExtractionService } from '../extraction/extraction.service';
 import { Meeting } from '../meetings/meeting.entity';
 import { MeetingsService } from '../meetings/meetings.service';
 import { TranscriptsService } from '../meetings/transcripts.service';
+import { WorkspacesService } from '../workspaces/workspaces.service';
 import { RecordingEmitter, RecordingService } from './recording.service';
 
 describe('RecordingService', () => {
@@ -32,6 +33,7 @@ describe('RecordingService', () => {
   };
 
   const meetingsService = {
+    findById: jest.fn(),
     startRecording: jest.fn(),
     cancelRecording: jest.fn(),
     finishRecording: jest.fn(),
@@ -40,6 +42,7 @@ describe('RecordingService', () => {
   const stream = { sendAudio: jest.fn(), stop: jest.fn(), close: jest.fn() };
   const aiClient = { openTranscription: jest.fn() };
   const extractionService = { startInBackground: jest.fn() };
+  const workspaces = { roleOf: jest.fn() };
   const emit: jest.Mocked<RecordingEmitter> = {
     transcript: jest.fn(),
     error: jest.fn(),
@@ -58,6 +61,11 @@ describe('RecordingService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    meetingsService.findById.mockResolvedValue({
+      ...meeting,
+      workspaceId: 'workspace-a',
+    });
+    workspaces.roleOf.mockResolvedValue('manager');
     meetingsService.startRecording.mockResolvedValue({
       meeting,
       previousStatus: 'draft',
@@ -81,6 +89,7 @@ describe('RecordingService', () => {
         { provide: TranscriptsService, useValue: transcriptsService },
         { provide: AiClientService, useValue: aiClient },
         { provide: ExtractionService, useValue: extractionService },
+        { provide: WorkspacesService, useValue: workspaces },
       ],
     }).compile();
 
@@ -88,13 +97,14 @@ describe('RecordingService', () => {
   });
 
   describe('start', () => {
-    it('checks ownership, then opens the transcription in the meeting language', async () => {
+    it('checks the role in the meeting workspace, then opens the transcription in the meeting language', async () => {
       await expect(
         recordingService.start(SOCKET, user, MEETING_ID, emit),
       ).resolves.toBe(meeting);
 
+      expect(workspaces.roleOf).toHaveBeenCalledWith('workspace-a', user.id);
       expect(meetingsService.startRecording).toHaveBeenCalledWith(
-        user.id,
+        'workspace-a',
         MEETING_ID,
       );
       expect(aiClient.openTranscription).toHaveBeenCalledWith(
@@ -107,6 +117,28 @@ describe('RecordingService', () => {
         expect.any(Object),
       );
     });
+
+    it('refuses a meeting of a workspace the user is not in (not_found)', async () => {
+      workspaces.roleOf.mockResolvedValue(null);
+
+      await expect(
+        recordingService.start(SOCKET, user, MEETING_ID, emit),
+      ).rejects.toMatchObject({ code: 'not_found' });
+      expect(meetingsService.startRecording).not.toHaveBeenCalled();
+    });
+
+    it.each(['member', 'viewer'] as const)(
+      'refuses to record for a %s (not_allowed)',
+      async (role) => {
+        workspaces.roleOf.mockResolvedValue(role);
+
+        await expect(
+          recordingService.start(SOCKET, user, MEETING_ID, emit),
+        ).rejects.toMatchObject({ code: 'not_allowed' });
+        expect(meetingsService.startRecording).not.toHaveBeenCalled();
+        expect(aiClient.openTranscription).not.toHaveBeenCalled();
+      },
+    );
 
     it('sends the participants and the user names as vocabulary', async () => {
       meetingsService.startRecording.mockResolvedValue({

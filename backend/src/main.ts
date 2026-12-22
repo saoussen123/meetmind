@@ -7,7 +7,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
 
-  // Autorise le frontend (port 3000) à appeler le backend (HTTP et WebSocket)
+  // Lets the frontend (port 3000) call the backend (HTTP and WebSocket)
   app.enableCors({ origin: frontendUrl });
   app.useWebSocketAdapter(new CorsIoAdapter(app, frontendUrl));
 

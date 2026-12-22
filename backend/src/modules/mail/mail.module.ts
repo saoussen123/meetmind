@@ -10,6 +10,7 @@ import { TaskNotificationsService } from './task-notifications.service';
   imports: [TypeOrmModule.forFeature([Task, User])],
   providers: [MailService, TaskNotificationsService],
   // Used by the review (after the approval) and POST /tasks/:id/notify
-  exports: [TaskNotificationsService],
+  // MailService: the workspace invites
+  exports: [TaskNotificationsService, MailService],
 })
 export class MailModule {}

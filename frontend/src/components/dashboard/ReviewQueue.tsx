@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useWorkspace } from "@/components/layout/WorkspaceProvider";
 import CardHeader from "@/components/dashboard/CardHeader";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { formatRelativeDateTime, plural } from "@/lib/dates";
@@ -10,11 +13,13 @@ type ReviewQueueProps = {
 };
 
 export default function ReviewQueue({ meetings, count }: ReviewQueueProps) {
+    // Only the project manager reviews: the others open the meeting (read-only)
+    const { isManager } = useWorkspace();
     return (
         <section aria-labelledby="review-queue-title" className="card">
             <CardHeader
                 id="review-queue-title"
-                title="Needs your review"
+                title={isManager ? "Needs your review" : "Waiting for review"}
                 count={count}
                 linkLabel="View all"
                 linkHref="/meetings?status=to_review"
@@ -52,11 +57,11 @@ export default function ReviewQueue({ meetings, count }: ReviewQueueProps) {
                             <div className="flex items-center gap-4">
                                 <StatusBadge status={m.status} />
                                 <Link
-                                    href={`/meetings/${m.id}/review`}
-                                    aria-label={`Review ${m.title}`}
+                                    href={isManager ? `/meetings/${m.id}/review` : `/meetings/${m.id}`}
+                                    aria-label={`${isManager ? "Review" : "Open"} ${m.title}`}
                                     className="btn-outline h-10 px-4"
                                 >
-                                    Review
+                                    {isManager ? "Review" : "Open"}
                                 </Link>
                             </div>
                         </li>

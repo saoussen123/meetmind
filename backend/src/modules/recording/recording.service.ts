@@ -17,6 +17,8 @@ import { ExtractionService } from '../extraction/extraction.service';
 import { Meeting } from '../meetings/meeting.entity';
 import { MeetingsService } from '../meetings/meetings.service';
 import { TranscriptsService } from '../meetings/transcripts.service';
+import { MANAGER_ONLY } from '../workspaces/roles';
+import { WorkspacesService } from '../workspaces/workspaces.service';
 
 // Audio sent by the browser: raw PCM signed 16-bit little-endian, mono, 16 kHz
 export const SAMPLE_RATE = 16_000;
@@ -65,6 +67,7 @@ export class RecordingService {
     private readonly transcriptsService: TranscriptsService,
     private readonly aiClient: AiClientService,
     private readonly extractionService: ExtractionService,
+    private readonly workspaces: WorkspacesService,
   ) {}
 
   async start(
@@ -82,8 +85,22 @@ export class RecordingService {
 
     let started: Awaited<ReturnType<MeetingsService['startRecording']>>;
     try {
-      // Ownership check (404) and draft/error → recording (409)
-      started = await this.meetingsService.startRecording(user.id, meetingId);
+      // The socket has no X-Workspace-Id: the meeting's workspace is checked here.
+      // Not a member: 404 (not revealed) · not its project manager: not_allowed
+      const found = await this.meetingsService.findById(meetingId);
+      const role =
+        found && (await this.workspaces.roleOf(found.workspaceId, user.id));
+      if (!found || !role) {
+        throw new RecordingError('not_found', 'Meeting not found.');
+      }
+      if (role !== 'manager') {
+        throw new RecordingError('not_allowed', MANAGER_ONLY);
+      }
+      // draft/error → recording (409)
+      started = await this.meetingsService.startRecording(
+        found.workspaceId,
+        meetingId,
+      );
     } catch (error) {
       throw toRecordingError(error);
     }

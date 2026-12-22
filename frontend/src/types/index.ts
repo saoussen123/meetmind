@@ -5,6 +5,8 @@ export type User = {
     email: string;
     firstName: string | null;
     lastName: string | null;
+    // Loaded by AuthGuard (GET /users/me); absent in the login / register answers
+    jobTitle?: string | null;
 };
 
 export type AuthResponse = {
@@ -140,6 +142,8 @@ export type ApiTask = {
     description: string | null;
     assigneeName: string | null;
     assigneeEmail: string | null;
+    // The workspace member it is assigned to: a "Member" can change the status of their own tasks only
+    assigneeUserId: string | null;
     dueDate: string | null; // YYYY-MM-DD
     status: ApprovedTaskStatus;
     sourceQuote: string;
@@ -162,6 +166,7 @@ export type TaskFilters = {
     meetingId?: string;
     search?: string;
     overdue?: boolean;
+    mine?: boolean; // "My tasks": assigned to the current user
 };
 
 // GET /tasks/summary; overdue = due before today and not done
@@ -204,6 +209,7 @@ export type TrelloStatus = {
     boardUrl: string | null;
     listId: string | null;
     listName: string | null;
+    targetConnectedByMe: boolean; // the workspace's board was chosen with my Trello account
 };
 
 export type TrelloBoard = { id: string; name: string; url?: string };
@@ -257,4 +263,53 @@ export type TrelloRecent = {
         sentToTrelloAt: string;
         trelloCardUrl: string | null;
     }[];
+};
+
+// ===== Workspaces (backend/src/modules/workspaces) =====
+
+// Roles are permissions: manager "Project manager" (everything), member "Member" (reads, status of own tasks),
+// viewer "Viewer" (read-only). Job titles are separate and give no permission.
+export type WorkspaceRole = "manager" | "member" | "viewer";
+
+// GET /workspaces: one of my workspaces, with my role
+export type Workspace = { id: string; name: string; role: WorkspaceRole; createdAt: string };
+
+// GET /workspaces/:id/members
+export type WorkspaceMember = {
+    userId: string;
+    firstName: string | null;
+    lastName: string | null;
+    name: string; // "First Last", else the email
+    email: string;
+    jobTitle: string | null;
+    role: WorkspaceRole;
+    joinedAt: string;
+};
+
+// POST /workspaces/:id/invites
+export type CreatedInvite = {
+    url: string;
+    expiresAt: string;
+    role: WorkspaceRole;
+    email: string | null;
+    emailStatus: "sent" | "failed" | "not_configured" | "none";
+};
+
+// GET /invites/:token (public)
+export type InviteInfo = {
+    workspaceName: string;
+    inviterName: string;
+    role: WorkspaceRole;
+    status: "valid" | "expired" | "used";
+    expiresAt: string;
+};
+
+// POST /invites/:token/accept
+export type AcceptedInvite = { workspaceId: string; workspaceName: string; role: WorkspaceRole; alreadyMember: boolean };
+
+// GET / PATCH /users/me
+export type UserProfile = User & {
+    name: string; // "First Last", else the email
+    jobTitle: string | null;
+    googleSignIn: boolean; // the email is managed by Google
 };

@@ -1,17 +1,22 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import type { AuthUser } from '../auth/auth.service';
+import type { WorkspaceContext } from '../workspaces/roles';
+import {
+  CurrentWorkspace,
+  WorkspaceGuard,
+} from '../workspaces/workspace.guard';
 import { DashboardService, type DashboardSummary } from './dashboard.service';
 
 @Controller('dashboard')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, WorkspaceGuard)
 export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
-  // Counts and short meeting lists for /dashboard (and the sidebar badge)
+  // Counts and short meeting lists of the active workspace for /dashboard (and the sidebar badge)
   @Get('summary')
-  summary(@CurrentUser() user: AuthUser): Promise<DashboardSummary> {
-    return this.dashboardService.summary(user.id);
+  summary(
+    @CurrentWorkspace() workspace: WorkspaceContext,
+  ): Promise<DashboardSummary> {
+    return this.dashboardService.summary(workspace.workspaceId);
   }
 }

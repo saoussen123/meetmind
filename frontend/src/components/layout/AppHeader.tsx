@@ -3,17 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import Logo from "@/components/ui/Logo";
 import { useCurrentUser } from "@/components/layout/AuthGuard";
+import WorkspaceSwitcher from "@/components/layout/WorkspaceSwitcher";
 import { logout } from "@/lib/auth";
 import { initialsOf } from "@/lib/people";
 
 type AppHeaderProps = {
     userName?: string;
-    userRole?: string;
+    userSubtitle?: string; // under the name (default: the job title, else the email)
     userInitials?: string;
 };
 
-export default function AppHeader({ userName, userRole = "Project manager", userInitials }: AppHeaderProps) {
+export default function AppHeader({ userName, userSubtitle, userInitials }: AppHeaderProps) {
     const user = useCurrentUser();
+    // Under the name: the job title (the role is shown next to the workspace), else the email
+    const subtitle = userSubtitle ?? (user.jobTitle || user.email);
     const name = userName ?? ([user.firstName, user.lastName].filter(Boolean).join(" ") || user.email);
     const initials = userInitials ?? initialsOf(name);
 
@@ -40,10 +43,14 @@ export default function AppHeader({ userName, userRole = "Project manager", user
     }, [menuOpen]);
 
     return (
-        <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 sm:px-7">
-            <Logo size="sm" href="/" />
+        <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-7">
+            {/* Breadcrumb: MeetMind / workspace */}
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                <Logo size="sm" href="/" textClassName="hidden md:inline" />
+                <WorkspaceSwitcher />
+            </div>
 
-            <div className="flex items-center gap-3.5">
+            <div className="flex shrink-0 items-center gap-3.5">
                 <button
                     type="button"
                     aria-label="Notifications"
@@ -72,7 +79,7 @@ export default function AppHeader({ userName, userRole = "Project manager", user
                         </span>
                         <span className="hidden flex-col sm:flex">
                             <span className="text-sm leading-tight font-bold text-ink">{name}</span>
-                            <span className="text-xs text-muted">{userRole}</span>
+                            <span className="max-w-[200px] truncate text-xs text-muted">{subtitle}</span>
                         </span>
                         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="hidden text-muted sm:block">
                             <path d="m6 9 6 6 6-6" />

@@ -97,7 +97,7 @@ export default function ReviewTrelloTarget({ defaultBoardName, onChange, onUnaut
             <p className={`${box} text-muted`}>
                 <span>
                     Trello not connected —{" "}
-                    <Link href="/settings" className="font-semibold">
+                    <Link href="/settings?tab=integrations" className="font-semibold">
                         Connect in Settings
                     </Link>
                 </span>

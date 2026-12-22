@@ -1,10 +1,15 @@
+"use client";
+
 import Link from "next/link";
+import { useWorkspace } from "@/components/layout/WorkspaceProvider";
 import CardHeader from "@/components/dashboard/CardHeader";
 import { formatRelativeDateTime, plural } from "@/lib/dates";
 import type { TrelloRecent } from "@/types";
 
 // The last approved tasks that became Trello cards (GET /trello/recent); null when it could not load
 export default function TrelloActivity({ recent }: { recent: TrelloRecent | null }) {
+    // The Trello board is chosen by the project manager (Settings → Integrations)
+    const { isManager } = useWorkspace();
     const meta = recent && recent.sentCount > 0 && (
         <p className="text-[13px] text-muted">{plural(recent.sentCount, "task")} synced to Trello</p>
     );
@@ -15,8 +20,8 @@ export default function TrelloActivity({ recent }: { recent: TrelloRecent | null
                 id="trello-activity-title"
                 title="Recently sent to Trello"
                 meta={meta}
-                linkLabel={recent?.connected ? "Settings" : undefined}
-                linkHref="/settings"
+                linkLabel={recent?.connected && isManager ? "Settings" : undefined}
+                linkHref="/settings?tab=integrations"
             />
 
             {recent === null ? (
@@ -26,13 +31,15 @@ export default function TrelloActivity({ recent }: { recent: TrelloRecent | null
                     <p className="text-[15px] text-muted">Nothing sent yet</p>
                     {recent.connected ? (
                         <p className="text-[13px] text-muted">Approved tasks appear here once they are sent to Trello.</p>
-                    ) : (
+                    ) : isManager ? (
                         <p className="text-[13px] text-muted">
-                            <Link href="/settings" className="font-semibold">
+                            <Link href="/settings?tab=integrations" className="font-semibold">
                                 Connect Trello in Settings
                             </Link>{" "}
                             to send your approved tasks.
                         </p>
+                    ) : (
+                        <p className="text-[13px] text-muted">Trello is not connected for this workspace.</p>
                     )}
                 </div>
             ) : (

@@ -64,12 +64,12 @@ export class TaskNotificationsService {
 
   private pendingTasks(
     meetingId: string,
-    userId: string,
+    workspaceId: string,
   ): Promise<TaskWithMeeting[]> {
     return this.tasksRepository.find({
       where: {
         meetingId,
-        meeting: { createdById: userId },
+        workspaceId,
         status: In([...APPROVED_TASK_STATUSES]),
         notifiedAt: IsNull(),
       },
@@ -78,7 +78,7 @@ export class TaskNotificationsService {
     }) as Promise<TaskWithMeeting[]>;
   }
 
-  // Emails off (Settings) or no SMTP server: nothing is sent
+  // Emails off (Settings of the approving project manager) or no SMTP server: nothing is sent
   private async blocked(
     userId: string,
   ): Promise<{ owner: User | null; status: NotifySummary['status'] | null }> {
@@ -89,7 +89,12 @@ export class TaskNotificationsService {
   }
 
   // For the review response: who will be emailed, who has no email. Never throws.
-  async prepare(meetingId: string, userId: string): Promise<NotifySummary> {
+  // workspaceId: the meeting's · userId: the project manager who approved (their email setting, their name)
+  async prepare(
+    meetingId: string,
+    workspaceId: string,
+    userId: string,
+  ): Promise<NotifySummary> {
     const none: NotifySummary = {
       status: 'none',
       recipients: 0,
@@ -98,7 +103,7 @@ export class TaskNotificationsService {
     try {
       const { status } = await this.blocked(userId);
       if (status) return { ...none, status };
-      const tasks = await this.pendingTasks(meetingId, userId);
+      const tasks = await this.pendingTasks(meetingId, workspaceId);
       const recipients = new Set(
         tasks
           .map((t) => t.assigneeEmail?.toLowerCase())
@@ -127,6 +132,7 @@ export class TaskNotificationsService {
   // After the review (in the background, after the Trello cards: the email links the card). Never throws.
   async notifyMeeting(
     meetingId: string,
+    workspaceId: string,
     userId: string,
   ): Promise<{ sent: number; failed: number }> {
     let sent = 0;
@@ -134,7 +140,7 @@ export class TaskNotificationsService {
     try {
       const { owner, status } = await this.blocked(userId);
       if (status || !owner) return { sent, failed };
-      for (const task of await this.pendingTasks(meetingId, userId)) {
+      for (const task of await this.pendingTasks(meetingId, workspaceId)) {
         const recipient = this.recipientFor(task);
         if (!recipient) {
           // Shown on /tasks with "Resend email", once the email is added to the participants
@@ -233,9 +239,13 @@ export class TaskNotificationsService {
   }
 
   // POST /tasks/:id/notify: (re)send the email of one approved task, e.g. after a failure
-  async resend(userId: string, taskId: string): Promise<TaskView> {
+  async resend(
+    workspaceId: string,
+    userId: string,
+    taskId: string,
+  ): Promise<TaskView> {
     const task = (await this.tasksRepository.findOne({
-      where: { id: taskId, meeting: { createdById: userId } },
+      where: { id: taskId, workspaceId },
       relations: { meeting: true },
     })) as TaskWithMeeting | null;
     if (!task) throw new NotFoundException('Task not found');

@@ -14,11 +14,12 @@ describe('DashboardService', () => {
   const repository = { count: jest.fn(), find: jest.fn() };
   const tasksRepository = { count: jest.fn() };
 
-  const ME = 'user-me';
+  // The active workspace
+  const WS = 'workspace-a';
   // 7 December 2026, 21:00 local time
   const NOW = new Date(2026, 11, 7, 21, 0);
   const meeting = (id: string, overrides: Partial<Meeting> = {}): Meeting =>
-    ({ id, title: `Meeting ${id}`, createdById: ME, ...overrides }) as Meeting;
+    ({ id, title: `Meeting ${id}`, workspaceId: WS, ...overrides }) as Meeting;
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -54,22 +55,22 @@ describe('DashboardService', () => {
   });
 
   it('counts only the current user meetings created this month', async () => {
-    await dashboardService.summary(ME, NOW);
+    await dashboardService.summary(WS, NOW);
 
     expect(repository.count).toHaveBeenCalledWith({
       where: {
-        createdById: ME,
+        workspaceId: WS,
         createdAt: MoreThanOrEqual(new Date(2026, 11, 1)),
       },
     });
   });
 
   it('counts only the current user meetings created last month', async () => {
-    await dashboardService.summary(ME, NOW);
+    await dashboardService.summary(WS, NOW);
 
     expect(repository.count).toHaveBeenCalledWith({
       where: {
-        createdById: ME,
+        workspaceId: WS,
         createdAt: And(
           MoreThanOrEqual(new Date(2026, 10, 1)),
           LessThan(new Date(2026, 11, 1)),
@@ -79,39 +80,39 @@ describe('DashboardService', () => {
   });
 
   it('counts and lists the meetings to review, newest first, at most 5', async () => {
-    await dashboardService.summary(ME, NOW);
+    await dashboardService.summary(WS, NOW);
 
     expect(repository.count).toHaveBeenCalledWith({
-      where: { createdById: ME, status: 'to_review' },
+      where: { workspaceId: WS, status: 'to_review' },
     });
     expect(repository.find).toHaveBeenCalledWith({
-      where: { createdById: ME, status: 'to_review' },
+      where: { workspaceId: WS, status: 'to_review' },
       order: { createdAt: 'DESC' },
       take: DASHBOARD_LIST_LIMIT,
     });
   });
 
   it('lists the 5 most recent meetings of any status', async () => {
-    await dashboardService.summary(ME, NOW);
+    await dashboardService.summary(WS, NOW);
 
     expect(DASHBOARD_LIST_LIMIT).toBe(5);
     expect(repository.find).toHaveBeenCalledWith({
-      where: { createdById: ME },
+      where: { workspaceId: WS },
       order: { createdAt: 'DESC' },
       take: 5,
     });
   });
 
-  it('never queries without the current user filter', async () => {
-    await dashboardService.summary(ME, NOW);
+  it('never queries without the workspace filter', async () => {
+    await dashboardService.summary(WS, NOW);
 
     const calls = [
       ...repository.count.mock.calls,
       ...repository.find.mock.calls,
     ];
     expect(calls).toHaveLength(5);
-    for (const [options] of calls as [{ where: { createdById: string } }][]) {
-      expect(options.where.createdById).toBe(ME);
+    for (const [options] of calls as [{ where: { workspaceId: string } }][]) {
+      expect(options.where.workspaceId).toBe(WS);
     }
   });
 
@@ -129,7 +130,7 @@ describe('DashboardService', () => {
 
     tasksRepository.count.mockResolvedValue(7);
 
-    await expect(dashboardService.summary(ME, NOW)).resolves.toEqual({
+    await expect(dashboardService.summary(WS, NOW)).resolves.toEqual({
       tasksToValidate: 7,
       meetingsThisMonth: 4,
       meetingsLastMonth: 2,
@@ -140,10 +141,10 @@ describe('DashboardService', () => {
   });
 
   it("counts the proposed tasks of the current user's meetings (tasks to validate)", async () => {
-    await dashboardService.summary(ME, NOW);
+    await dashboardService.summary(WS, NOW);
 
     expect(tasksRepository.count).toHaveBeenCalledWith({
-      where: { status: 'proposed', meeting: { createdById: ME } },
+      where: { status: 'proposed', workspaceId: WS },
     });
   });
 });

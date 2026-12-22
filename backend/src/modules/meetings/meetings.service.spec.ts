@@ -26,6 +26,8 @@ describe('MeetingsService', () => {
   };
 
   const ME = 'user-me';
+  // The active workspace: every query is scoped to it
+  const WS = 'workspace-a';
   const meeting = (overrides: Partial<Meeting> = {}): Meeting =>
     ({
       id: 'meeting-id',
@@ -34,6 +36,7 @@ describe('MeetingsService', () => {
       startedAt: null,
       endedAt: null,
       durationSeconds: null,
+      workspaceId: WS,
       createdById: ME,
       createdAt: new Date('2026-12-07T10:00:00Z'),
       updatedAt: new Date('2026-12-07T10:00:00Z'),
@@ -57,8 +60,10 @@ describe('MeetingsService', () => {
     meetingsService = module.get(MeetingsService);
   });
 
-  it('creates a draft meeting owned by the current user', async () => {
-    const result = await meetingsService.create(ME, { title: 'Weekly sync' });
+  it('creates a draft meeting in the active workspace, created by the current user', async () => {
+    const result = await meetingsService.create(WS, ME, {
+      title: 'Weekly sync',
+    });
 
     expect(repository.create).toHaveBeenCalledWith({
       title: 'Weekly sync',
@@ -66,6 +71,7 @@ describe('MeetingsService', () => {
       language: 'en',
       meetingDate: null,
       participants: [],
+      workspaceId: WS,
       createdById: ME,
     });
     expect(result).toEqual({
@@ -75,12 +81,13 @@ describe('MeetingsService', () => {
       language: 'en',
       meetingDate: null,
       participants: [],
+      workspaceId: WS,
       createdById: ME,
     });
   });
 
   it('keeps the spoken language chosen at creation', async () => {
-    await meetingsService.create(ME, { title: 'Réunion', language: 'fr' });
+    await meetingsService.create(WS, ME, { title: 'Réunion', language: 'fr' });
 
     expect(repository.create).toHaveBeenCalledWith(
       expect.objectContaining({ language: 'fr' }),
@@ -88,7 +95,7 @@ describe('MeetingsService', () => {
   });
 
   it('saves the date and the participants chosen at creation', async () => {
-    await meetingsService.create(ME, {
+    await meetingsService.create(WS, ME, {
       title: 'Planning',
       meetingDate: '2026-12-10',
       participants: [
@@ -108,49 +115,49 @@ describe('MeetingsService', () => {
     );
   });
 
-  it('lists only the current user meetings, newest first', async () => {
+  it('lists only the active workspace meetings, newest first', async () => {
     const mine = [meeting()];
     repository.find.mockResolvedValue(mine);
 
-    await expect(meetingsService.findAll(ME)).resolves.toBe(mine);
+    await expect(meetingsService.findAll(WS)).resolves.toBe(mine);
     expect(repository.find).toHaveBeenCalledWith({
-      where: { createdById: ME },
+      where: { workspaceId: WS },
       order: { createdAt: 'DESC' },
     });
   });
 
-  it('returns a meeting of the current user', async () => {
+  it('returns a meeting of the active workspace', async () => {
     repository.findOneBy.mockResolvedValue(meeting());
 
-    await expect(meetingsService.findOne(ME, 'meeting-id')).resolves.toEqual(
+    await expect(meetingsService.findOne(WS, 'meeting-id')).resolves.toEqual(
       meeting(),
     );
     expect(repository.findOneBy).toHaveBeenCalledWith({
       id: 'meeting-id',
-      createdById: ME,
+      workspaceId: WS,
     });
   });
 
-  // The query is scoped to the owner, so another user's meeting is simply not found
-  describe("someone else's meeting", () => {
+  // The query is scoped to the workspace, so another workspace's meeting is simply not found
+  describe("another workspace's meeting", () => {
     beforeEach(() => repository.findOneBy.mockResolvedValue(null));
 
     it('is a 404 on get', async () => {
       await expect(
-        meetingsService.findOne('other-user', 'meeting-id'),
+        meetingsService.findOne('workspace-b', 'meeting-id'),
       ).rejects.toThrow(NotFoundException);
     });
 
     it('is a 404 on update and nothing is saved', async () => {
       await expect(
-        meetingsService.update('other-user', 'meeting-id', { title: 'New' }),
+        meetingsService.update('workspace-b', 'meeting-id', { title: 'New' }),
       ).rejects.toThrow(NotFoundException);
       expect(repository.save).not.toHaveBeenCalled();
     });
 
     it('is a 404 on delete and nothing is removed', async () => {
       await expect(
-        meetingsService.remove('other-user', 'meeting-id'),
+        meetingsService.remove('workspace-b', 'meeting-id'),
       ).rejects.toThrow(NotFoundException);
       expect(repository.remove).not.toHaveBeenCalled();
     });
@@ -162,7 +169,7 @@ describe('MeetingsService', () => {
         meeting({ meetingDate: '2026-12-01', participants: [{ name: 'A' }] }),
       );
 
-      const result = await meetingsService.update(ME, 'meeting-id', {
+      const result = await meetingsService.update(WS, 'meeting-id', {
         title: 'Sprint review',
       });
 
@@ -177,7 +184,7 @@ describe('MeetingsService', () => {
         meeting({ meetingDate: '2026-12-01', participants: [] }),
       );
 
-      const result = await meetingsService.update(ME, 'meeting-id', {
+      const result = await meetingsService.update(WS, 'meeting-id', {
         meetingDate: null,
         participants: [{ name: 'Feriel' }, { name: 'Saoussen', email: '' }],
       });
@@ -193,7 +200,7 @@ describe('MeetingsService', () => {
     it('changes the language of a draft', async () => {
       repository.findOneBy.mockResolvedValue(meeting({ language: 'en' }));
 
-      const result = await meetingsService.update(ME, 'meeting-id', {
+      const result = await meetingsService.update(WS, 'meeting-id', {
         language: 'fr',
       });
 
@@ -208,7 +215,7 @@ describe('MeetingsService', () => {
         );
 
         await expect(
-          meetingsService.update(ME, 'meeting-id', {
+          meetingsService.update(WS, 'meeting-id', {
             title: 'Renamed',
             language: 'fr',
           }),
@@ -226,7 +233,7 @@ describe('MeetingsService', () => {
         meeting({ status: 'processing', language: 'en' }),
       );
 
-      const result = await meetingsService.update(ME, 'meeting-id', {
+      const result = await meetingsService.update(WS, 'meeting-id', {
         title: 'Renamed',
         language: 'en',
       });
@@ -315,7 +322,7 @@ describe('MeetingsService', () => {
       const mine = meeting({ status: 'processing' });
       repository.findOneBy.mockResolvedValue(mine);
 
-      await meetingsService.remove(ME, 'meeting-id');
+      await meetingsService.remove(WS, 'meeting-id');
 
       expect(repository.remove).toHaveBeenCalledWith(mine);
     });
@@ -323,7 +330,7 @@ describe('MeetingsService', () => {
     it('refuses to delete a meeting being recorded (409)', async () => {
       repository.findOneBy.mockResolvedValue(meeting({ status: 'recording' }));
 
-      await expect(meetingsService.remove(ME, 'meeting-id')).rejects.toThrow(
+      await expect(meetingsService.remove(WS, 'meeting-id')).rejects.toThrow(
         ConflictException,
       );
       expect(repository.remove).not.toHaveBeenCalled();
@@ -345,7 +352,7 @@ describe('MeetingsService', () => {
         repository.findOneBy.mockResolvedValue(meeting({ status }));
 
         const { meeting: started, previousStatus } =
-          await meetingsService.startRecording(ME, 'meeting-id');
+          await meetingsService.startRecording(WS, 'meeting-id');
 
         expect(previousStatus).toBe(status);
         expect(started.status).toBe('recording');
@@ -360,7 +367,7 @@ describe('MeetingsService', () => {
         repository.findOneBy.mockResolvedValue(meeting({ status }));
 
         await expect(
-          meetingsService.startRecording(ME, 'meeting-id'),
+          meetingsService.startRecording(WS, 'meeting-id'),
         ).rejects.toThrow(ConflictException);
         expect(repository.save).not.toHaveBeenCalled();
       },
@@ -372,7 +379,7 @@ describe('MeetingsService', () => {
       );
 
       await expect(
-        meetingsService.startRecording(ME, 'meeting-id'),
+        meetingsService.startRecording(WS, 'meeting-id'),
       ).rejects.toThrow(
         new ConflictException(
           'This meeting has already been recorded: retry the extraction instead.',
@@ -385,7 +392,7 @@ describe('MeetingsService', () => {
       repository.findOneBy.mockResolvedValue(null);
 
       await expect(
-        meetingsService.startRecording('other-user', 'meeting-id'),
+        meetingsService.startRecording('workspace-b', 'meeting-id'),
       ).rejects.toThrow(NotFoundException);
     });
 

@@ -1,6 +1,14 @@
 import { getToken } from "@/lib/auth";
+import { getActiveWorkspaceId } from "@/lib/workspace";
 import type {
+    AcceptedInvite,
     ApiMeeting,
+    CreatedInvite,
+    InviteInfo,
+    UserProfile,
+    Workspace,
+    WorkspaceMember,
+    WorkspaceRole,
     ApiTask,
     AuthResponse,
     DashboardSummary,
@@ -58,9 +66,13 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     return data as T;
 }
 
-// The JWT (the saved one by default) as "Authorization: Bearer <token>"
+// The JWT (the saved one by default) as "Authorization: Bearer <token>", and the active workspace
+// (cookie) as X-Workspace-Id: the backend scopes every meeting, task and count to it
 function authHeaders(token: string | null = getToken()): Record<string, string> {
-    return token ? { Authorization: `Bearer ${token}` } : {};
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    const workspaceId = getActiveWorkspaceId();
+    if (workspaceId) headers["X-Workspace-Id"] = workspaceId;
+    return headers;
 }
 
 // no-store: the lists and counts always reflect the latest changes (e.g. a recording that just stopped)
@@ -226,4 +238,60 @@ export function sendTaskToTrello(id: string): Promise<ApiTask> {
 
 export function getTrelloRecent(limit = 5): Promise<TrelloRecent> {
     return apiGet<TrelloRecent>(`/trello/recent?limit=${limit}`);
+}
+
+// ===== Workspaces, members and invites =====
+
+const ws = (id: string) => `/workspaces/${encodeURIComponent(id)}`;
+
+// My workspaces, with my role in each
+export function getWorkspaces(): Promise<Workspace[]> {
+    return apiGet<Workspace[]>("/workspaces");
+}
+
+// I become its project manager
+export function createWorkspace(name: string): Promise<Workspace> {
+    return apiPost<Workspace>("/workspaces", { name });
+}
+
+export function renameWorkspace(id: string, name: string): Promise<Workspace> {
+    return apiPatch<Workspace>(ws(id), { name });
+}
+
+export function getMembers(workspaceId: string): Promise<WorkspaceMember[]> {
+    return apiGet<WorkspaceMember[]>(`${ws(workspaceId)}/members`);
+}
+
+// 409 when it would leave the workspace without a project manager
+export function updateMemberRole(workspaceId: string, userId: string, role: WorkspaceRole): Promise<WorkspaceMember> {
+    return apiPatch<WorkspaceMember>(`${ws(workspaceId)}/members/${encodeURIComponent(userId)}`, { role });
+}
+
+// Removes a member (project manager), or myself (leave)
+export function removeMember(workspaceId: string, userId: string): Promise<void> {
+    return apiDelete(`${ws(workspaceId)}/members/${encodeURIComponent(userId)}`);
+}
+
+export function createInvite(workspaceId: string, input: { role: WorkspaceRole; email?: string }): Promise<CreatedInvite> {
+    return apiPost<CreatedInvite>(`${ws(workspaceId)}/invites`, input);
+}
+
+// Public: works before signing in
+export function getInvite(token: string): Promise<InviteInfo> {
+    return apiGet<InviteInfo>(`/invites/${encodeURIComponent(token)}`, null);
+}
+
+export function acceptInvite(token: string): Promise<AcceptedInvite> {
+    return apiPost<AcceptedInvite>(`/invites/${encodeURIComponent(token)}/accept`, {});
+}
+
+// ===== My account =====
+
+export function getProfile(): Promise<UserProfile> {
+    return apiGet<UserProfile>("/users/me");
+}
+
+// Only the fields sent change. name: 2–60 characters, split into first / last name by the API.
+export function updateProfile(changes: { name?: string; jobTitle?: string | null }): Promise<UserProfile> {
+    return apiPatch<UserProfile>("/users/me", changes);
 }
