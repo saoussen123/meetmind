@@ -5,6 +5,7 @@ import * as bcrypt from 'bcrypt';
 import { QueryFailedError } from 'typeorm';
 import { User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
+import { WorkspacesService } from '../workspaces/workspaces.service';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
@@ -15,6 +16,7 @@ describe('AuthService', () => {
     create: jest.fn(),
   };
   const jwtService = { signAsync: jest.fn() };
+  const workspacesService = { createPersonal: jest.fn() };
 
   const dto = {
     email: 'feriel@example.com',
@@ -35,6 +37,7 @@ describe('AuthService', () => {
         AuthService,
         { provide: UsersService, useValue: usersService },
         { provide: JwtService, useValue: jwtService },
+        { provide: WorkspacesService, useValue: workspacesService },
       ],
     }).compile();
 
@@ -52,6 +55,10 @@ describe('AuthService', () => {
       true,
     );
     expect(created.lastName).toBeNull();
+    // Every new account gets its own workspace, as its manager
+    expect(workspacesService.createPersonal).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'user-id', firstName: 'Feriel' }),
+    );
 
     expect(jwtService.signAsync).toHaveBeenCalledWith({
       sub: 'user-id',
@@ -73,6 +80,7 @@ describe('AuthService', () => {
 
     await expect(authService.register(dto)).rejects.toThrow(ConflictException);
     expect(usersService.create).not.toHaveBeenCalled();
+    expect(workspacesService.createPersonal).not.toHaveBeenCalled();
   });
 
   it('turns a unique-index violation into a conflict', async () => {

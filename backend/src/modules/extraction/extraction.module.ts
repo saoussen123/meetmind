@@ -6,6 +6,7 @@ import { MailModule } from '../mail/mail.module';
 import { MeetingsModule } from '../meetings/meetings.module';
 import { Task } from '../tasks/task.entity';
 import { TrelloModule } from '../trello/trello.module';
+import { WorkspacesModule } from '../workspaces/workspaces.module';
 import { Decision } from './decision.entity';
 import { ExtractionController } from './extraction.controller';
 import { ExtractionService } from './extraction.service';
@@ -18,6 +19,7 @@ import { ExtractionService } from './extraction.service';
     AiClientModule,
     TrelloModule,
     MailModule,
+    WorkspacesModule,
   ],
   controllers: [ExtractionController],
   providers: [ExtractionService],

@@ -7,6 +7,7 @@ import Logo from "@/components/ui/Logo";
 import LoginIllustration from "@/components/auth/LoginIllustration";
 import { API_URL, ApiError, login } from "@/lib/api";
 import { saveSession } from "@/lib/auth";
+import { nextFromUrl, rememberNextPath } from "@/lib/workspace";
 
 const GOOGLE_AUTH_URL = API_URL + "/auth/google";
 
@@ -20,6 +21,7 @@ const GOOGLE_ERRORS: Record<string, string> = {
 const noSubscribe = () => () => {};
 const getGoogleError = () => GOOGLE_ERRORS[new URLSearchParams(window.location.search).get("error") ?? ""] ?? "";
 const getServerGoogleError = () => "";
+const getServerNext = () => null;
 
 export default function LoginPage() {
     const router = useRouter();
@@ -30,6 +32,8 @@ export default function LoginPage() {
     const [submitted, setSubmitted] = useState(false);
 
     const googleError = useSyncExternalStore(noSubscribe, getGoogleError, getServerGoogleError);
+    // ?next=/invite/… : where to go once signed in (the register link keeps it)
+    const next = useSyncExternalStore(noSubscribe, nextFromUrl, getServerNext);
     // The Google error stays visible until the user submits the form
     const displayedError = submitted ? error : error || googleError;
 
@@ -48,7 +52,7 @@ export default function LoginPage() {
         try {
             const session = await login(email, password);
             saveSession(session);
-            router.push("/dashboard");
+            router.push(next ?? "/dashboard");
         } catch (err) {
             // Backend messages: "Invalid email or password", "This account uses Google sign-in"...
             setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
@@ -118,6 +122,7 @@ export default function LoginPage() {
                         <span className="text-lg font-semibold text-ink">Or sign in with</span>
                         <Link
                             href={GOOGLE_AUTH_URL}
+                            onClick={() => rememberNextPath(next)}
                             className="inline-flex h-[52px] w-fit items-center gap-2.5 rounded bg-login-bg px-[18px] font-bold text-ink hover:bg-line"
                         >
                             <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -132,7 +137,7 @@ export default function LoginPage() {
 
                     <p className="text-[17px] text-muted">
                         Don&apos;t have a MeetMind account?{" "}
-                        <Link href="/register" className="font-bold text-accent hover:text-accent-hover hover:underline">
+                        <Link href={next ? `/register?next=${encodeURIComponent(next)}` : "/register"} className="font-bold text-accent hover:text-accent-hover hover:underline">
                             Sign up now
                         </Link>
                     </p>

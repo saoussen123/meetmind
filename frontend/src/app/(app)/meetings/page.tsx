@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useWorkspace } from "@/components/layout/WorkspaceProvider";
 import DeleteMeetingModal from "@/components/meetings/DeleteMeetingModal";
 import EditMeetingModal from "@/components/meetings/EditMeetingModal";
 import MeetingsTable, { type MeetingsFilter } from "@/components/meetings/MeetingsTable";
@@ -31,6 +32,8 @@ const getServerFilter = (): MeetingsFilter => "all";
 
 export default function MeetingsPage() {
     const router = useRouter();
+    // New meeting, edit and delete belong to the project manager
+    const { isManager } = useWorkspace();
     const [state, setState] = useState<LoadState>({ status: "loading" });
     const [attempt, setAttempt] = useState(0);
     const [editing, setEditing] = useState<ApiMeeting | null>(null);
@@ -100,13 +103,17 @@ export default function MeetingsPage() {
             <div className="flex flex-wrap items-end justify-between gap-4">
                 <div className="flex flex-col gap-1">
                     <h1 className="page-title">Meetings</h1>
-                    <p className="page-subtitle">Record a meeting to generate the summary and the tasks.</p>
+                    <p className="page-subtitle">
+                        {isManager ? "Record a meeting to generate the summary and the tasks." : "The meetings of this workspace, their summaries and tasks."}
+                    </p>
                 </div>
 
-                <Link href="/meetings/new" className="btn-primary">
-                    {plusIcon}
-                    New meeting
-                </Link>
+                {isManager && (
+                    <Link href="/meetings/new" className="btn-primary">
+                        {plusIcon}
+                        New meeting
+                    </Link>
+                )}
             </div>
 
             {/* ===== Stats ===== */}
@@ -151,12 +158,16 @@ export default function MeetingsPage() {
                     <div className="card flex flex-col items-center gap-3 px-5 py-12 text-center">
                         <p className="text-[17px] font-bold text-ink">No meetings yet</p>
                         <p className="max-w-[420px] text-[15px] text-muted">
-                            Record your first meeting: the summary and the tasks will appear here once it is processed.
+                            {isManager
+                                ? "Record your first meeting: the summary and the tasks will appear here once it is processed."
+                                : "The meetings recorded by the project manager will appear here."}
                         </p>
-                        <Link href="/meetings/new" className="btn-outline mt-2">
-                            {plusIcon}
-                            New meeting
-                        </Link>
+                        {isManager && (
+                            <Link href="/meetings/new" className="btn-outline mt-2">
+                                {plusIcon}
+                                New meeting
+                            </Link>
+                        )}
                     </div>
                 ) : (
                     <MeetingsTable

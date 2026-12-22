@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useWorkspace } from "@/components/layout/WorkspaceProvider";
+import ManagerOnlyNote from "@/components/ui/ManagerOnlyNote";
 import { ApiError, runExtraction } from "@/lib/api";
 import type { ApiMeeting } from "@/types";
 
@@ -17,6 +19,8 @@ export default function ExtractionStatus({ meeting, onStarted, onUnauthorized }:
     const [isStarting, setIsStarting] = useState(false);
     const [error, setError] = useState("");
     const failed = meeting.status === "error";
+    // Only the project manager (re)starts the extraction
+    const { isManager } = useWorkspace();
 
     async function start() {
         setError("");
@@ -57,17 +61,21 @@ export default function ExtractionStatus({ meeting, onStarted, onUnauthorized }:
                     </div>
                 </div>
 
-                <button
-                    type="button"
-                    onClick={start}
-                    disabled={isStarting}
-                    className={`${failed ? "btn-primary" : "btn-outline"} disabled:opacity-60`}
-                >
-                    {isStarting ? "Starting…" : failed ? "Retry extraction" : "Run extraction"}
-                </button>
+                {isManager && (
+                    <button
+                        type="button"
+                        onClick={start}
+                        disabled={isStarting}
+                        className={`${failed ? "btn-primary" : "btn-outline"} disabled:opacity-60`}
+                    >
+                        {isStarting ? "Starting…" : failed ? "Retry extraction" : "Run extraction"}
+                    </button>
+                )}
             </div>
 
-            {!failed && (
+            {!isManager && failed && <ManagerOnlyNote>Only the project manager can retry the extraction.</ManagerOnlyNote>}
+
+            {!failed && isManager && (
                 <p className="text-[13px] text-muted">
                     Stuck here for a while (for example after a restart)? Use “Run extraction” to start it again.
                 </p>

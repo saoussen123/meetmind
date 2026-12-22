@@ -8,6 +8,7 @@ import ReviewQueue from "@/components/dashboard/ReviewQueue";
 import TrelloActivity from "@/components/dashboard/TrelloActivity";
 import UpcomingDeadlines from "@/components/dashboard/UpcomingDeadlines";
 import { useCurrentUser } from "@/components/layout/AuthGuard";
+import { useWorkspace } from "@/components/layout/WorkspaceProvider";
 import StatCard from "@/components/meetings/StatCard";
 import { ApiError, getDashboardSummary, getTasks, getTasksSummary, getTrelloRecent } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
@@ -51,6 +52,7 @@ function reviewSubtitle(count: number): React.ReactNode {
 export default function DashboardPage() {
     const router = useRouter();
     const user = useCurrentUser();
+    const { isManager } = useWorkspace();
     const firstName = user.firstName || user.email.split("@")[0];
     const [state, setState] = useState<LoadState>({ status: "loading" });
     const [attempt, setAttempt] = useState(0);
@@ -98,15 +100,19 @@ export default function DashboardPage() {
                     <h1 className="page-title">
                         {greeting()}, {firstName}
                     </h1>
-                    <p className="page-subtitle">{summary ? reviewSubtitle(summary.toReviewCount) : " " /* keeps the line height while loading */}</p>
+                    <p className="page-subtitle">
+                        {summary ? (isManager ? reviewSubtitle(summary.toReviewCount) : `${plural(summary.meetingsThisMonth, "meeting")} this month`) : " " /* keeps the line height while loading */}
+                    </p>
                 </div>
 
-                <Link href="/meetings/new" className="btn-primary">
-                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                        <path d="M12 5v14M5 12h14" />
-                    </svg>
-                    New meeting
-                </Link>
+                {isManager && (
+                    <Link href="/meetings/new" className="btn-primary">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                            <path d="M12 5v14M5 12h14" />
+                        </svg>
+                        New meeting
+                    </Link>
+                )}
             </div>
 
             {state.status === "loading" && (
@@ -151,7 +157,7 @@ export default function DashboardPage() {
                         <StatCard
                             label="Tasks to validate"
                             value={summary.tasksToValidate}
-                            hint={summary.toReviewCount > 0 ? `in ${plural(summary.toReviewCount, "meeting")}` : "nothing waiting for your review"}
+                            hint={summary.toReviewCount > 0 ? `in ${plural(summary.toReviewCount, "meeting")}` : isManager ? "nothing waiting for your review" : "nothing waiting for review"}
                             iconClassName="bg-status-review-bg text-status-review-dot"
                             icon={
                                 <svg {...iconProps}>

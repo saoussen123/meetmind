@@ -3,7 +3,9 @@
 import { Suspense, useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { useWorkspace } from "@/components/layout/WorkspaceProvider";
 import SourceQuote from "@/components/meetings/SourceQuote";
+import ManagerOnlyNote from "@/components/ui/ManagerOnlyNote";
 import TaskDetails from "@/components/meetings/TaskDetails";
 import { ApiError, getMeeting, getMeetingResults, submitReview } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
@@ -40,6 +42,8 @@ function initialChoice(task: MeetingTask): Choice {
 // Reads the id (useParams), inside the page's Suspense boundary
 function MeetingReview() {
     const { id } = useParams<{ id: string }>();
+    // Approving or rejecting the proposals is for the project manager (the API answers 403 to the others)
+    const { isManager } = useWorkspace();
     return (
         <div className="flex flex-col gap-6">
             <Link href={`/meetings/${id}`} className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold">
@@ -48,7 +52,14 @@ function MeetingReview() {
                 </svg>
                 Back to the meeting
             </Link>
-            <ReviewContent id={id} />
+            {isManager ? (
+                <ReviewContent id={id} />
+            ) : (
+                <div className="card flex flex-col gap-2 px-5 py-8">
+                    <h1 className="page-title">Review tasks</h1>
+                    <ManagerOnlyNote>Only the project manager can approve or reject the proposed tasks. You can read them on the meeting page.</ManagerOnlyNote>
+                </div>
+            )}
         </div>
     );
 }
@@ -423,7 +434,7 @@ function MissingEmails({ names, meetingHref }: { names: string[]; meetingHref: s
 // "3 tasks sent to Trello · 2 people notified by email" · "Trello not connected — connect it in Settings" …
 function TrelloOutcome({ trello, emailText }: { trello: TrelloSendResult; emailText: string | null }) {
     const settingsLink = (
-        <Link href="/settings" className="font-semibold">
+        <Link href="/settings?tab=integrations" className="font-semibold">
             Settings
         </Link>
     );

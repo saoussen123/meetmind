@@ -8,6 +8,7 @@ import * as bcrypt from 'bcrypt';
 import { QueryFailedError } from 'typeorm';
 import { User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
+import { WorkspacesService } from '../workspaces/workspaces.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 
@@ -38,6 +39,7 @@ export class AuthService {
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
+    private readonly workspacesService: WorkspacesService,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthResponse> {
@@ -68,6 +70,8 @@ export class AuthService {
       throw error;
     }
 
+    // Every account starts with its own workspace, as its project manager
+    await this.workspacesService.createPersonal(user);
     return this.buildResponse(user);
   }
 
@@ -104,7 +108,7 @@ export class AuthService {
       );
     }
 
-    return this.usersService.create({
+    const user = await this.usersService.create({
       email: data.email,
       password: null,
       firstName: data.firstName,
@@ -113,6 +117,8 @@ export class AuthService {
       providerId: data.providerId,
       avatarUrl: data.avatarUrl,
     });
+    await this.workspacesService.createPersonal(user);
+    return user;
   }
 
   // Shared by JwtStrategy (HTTP) and the recording gateway (WebSocket)

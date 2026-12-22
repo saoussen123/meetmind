@@ -9,6 +9,8 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Meeting } from '../meetings/meeting.entity';
+import { User } from '../users/user.entity';
+import { Workspace } from '../workspaces/workspace.entity';
 
 // proposed: extracted by the AI, waiting for the review · rejected: refused during the review
 // todo / in_progress / done: approved tasks (sent to Trello when the user connected it)
@@ -39,6 +41,15 @@ export class Task {
   @Column({ type: 'uuid' })
   meetingId: string;
 
+  // Always the meeting's workspace (set when the AI proposals are saved): every query is scoped to it
+  @ManyToOne(() => Workspace, { nullable: false, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'workspaceId' })
+  workspace?: Workspace;
+
+  @Index()
+  @Column({ type: 'uuid' })
+  workspaceId: string;
+
   // Index of the task in the AI proposals: the ai-service's review (POST /resume) refers to it
   @Column({ type: 'int' })
   position: number;
@@ -54,6 +65,16 @@ export class Task {
 
   @Column({ type: 'varchar', length: 254, nullable: true })
   assigneeEmail: string | null;
+
+  // The workspace member the assignee was matched to on approval: a "Member" may change the status
+  // of these tasks only. Null when the assignee is not a member (or nobody).
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'assigneeUserId' })
+  assigneeUser?: User | null;
+
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
+  assigneeUserId: string | null;
 
   // "YYYY-MM-DD"
   @Column({ type: 'date', nullable: true })

@@ -1,16 +1,17 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, getMe } from "@/lib/api";
-import { clearSession, getToken } from "@/lib/auth";
+import { ApiError, getProfile } from "@/lib/api";
+import { clearSession, getToken, updateStoredUser } from "@/lib/auth";
 import type { User } from "@/types";
 
 type GuardState = { status: "checking" } | { status: "ready"; user: User } | { status: "error"; message: string };
 
 const CurrentUserContext = createContext<User | null>(null);
+const UpdateCurrentUserContext = createContext<((user: User) => void) | null>(null);
 
-// The logged-in user, loaded once by AuthGuard with GET /auth/me
+// The logged-in user (with their job title), loaded once by AuthGuard with GET /users/me
 export function useCurrentUser(): User {
     const user = useContext(CurrentUserContext);
     if (!user) {
@@ -19,10 +20,25 @@ export function useCurrentUser(): User {
     return user;
 }
 
+// Replaces the logged-in user after a profile change: the header, the members list… follow without a reload
+export function useUpdateCurrentUser(): (user: User) => void {
+    const update = useContext(UpdateCurrentUserContext);
+    if (!update) {
+        throw new Error("useUpdateCurrentUser must be used inside <AuthGuard>");
+    }
+    return update;
+}
+
 // Protects every page of the (app) group: no token or an expired one → /login
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
     const router = useRouter();
     const [state, setState] = useState<GuardState>({ status: "checking" });
+
+    const updateUser = useCallback((user: User) => {
+        const next: User = { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, jobTitle: user.jobTitle ?? null };
+        updateStoredUser({ id: next.id, email: next.email, firstName: next.firstName, lastName: next.lastName });
+        setState((current) => (current.status === "ready" ? { status: "ready", user: next } : current));
+    }, []);
 
     useEffect(() => {
         const token = getToken();
@@ -32,8 +48,10 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
         }
 
         let cancelled = false;
-        getMe(token)
-            .then((user) => {
+        // The profile (GET /users/me): the user plus their job title, shown in the header
+        getProfile()
+            .then((profile) => {
+                const user: User = { id: profile.id, email: profile.email, firstName: profile.firstName, lastName: profile.lastName, jobTitle: profile.jobTitle };
                 if (!cancelled) setState({ status: "ready", user });
             })
             .catch((error: unknown) => {
@@ -64,5 +82,9 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
         );
     }
 
-    return <CurrentUserContext.Provider value={state.user}>{children}</CurrentUserContext.Provider>;
+    return (
+        <UpdateCurrentUserContext.Provider value={updateUser}>
+            <CurrentUserContext.Provider value={state.user}>{children}</CurrentUserContext.Provider>
+        </UpdateCurrentUserContext.Provider>
+    );
 }

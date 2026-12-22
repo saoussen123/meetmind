@@ -11,6 +11,7 @@ import { AiClientModule } from './modules/ai-client/ai-client.module';
 import { RecordingModule } from './modules/recording/recording.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { ExtractionModule } from './modules/extraction/extraction.module';
+import { WorkspacesModule } from './modules/workspaces/workspaces.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { ExtractionModule } from './modules/extraction/extraction.module';
     RecordingModule,
     DashboardModule,
     ExtractionModule,
+    WorkspacesModule,
   ],
 })
 export class AppModule {}

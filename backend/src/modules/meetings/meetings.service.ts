@@ -22,7 +22,7 @@ export type RecordingOutcome = Extract<MeetingStatus, 'processing' | 'error'>;
 const toStored = (participants: ParticipantDto[]): Participant[] =>
   participants.map(({ name, email }) => (email ? { name, email } : { name }));
 
-// Every method takes the current user's id: a meeting is only visible to its creator
+// Every method takes the active workspace's id (WorkspaceGuard): a meeting is only visible to its members
 @Injectable()
 export class MeetingsService {
   constructor(
@@ -30,18 +30,18 @@ export class MeetingsService {
     private readonly meetingsRepository: Repository<Meeting>,
   ) {}
 
-  findAll(userId: string): Promise<Meeting[]> {
+  findAll(workspaceId: string): Promise<Meeting[]> {
     return this.meetingsRepository.find({
-      where: { createdById: userId },
+      where: { workspaceId },
       order: { createdAt: 'DESC' },
     });
   }
 
-  // Someone else's meeting is a 404 too: its existence is not revealed
-  async findOne(userId: string, id: string): Promise<Meeting> {
+  // Another workspace's meeting is a 404 too: its existence is not revealed
+  async findOne(workspaceId: string, id: string): Promise<Meeting> {
     const meeting = await this.meetingsRepository.findOneBy({
       id,
-      createdById: userId,
+      workspaceId,
     });
     if (!meeting) {
       throw new NotFoundException('Meeting not found');
@@ -49,7 +49,16 @@ export class MeetingsService {
     return meeting;
   }
 
-  create(userId: string, dto: CreateMeetingDto): Promise<Meeting> {
+  // Without the workspace check: the recording gateway has no X-Workspace-Id, it checks the role itself
+  findById(id: string): Promise<Meeting | null> {
+    return this.meetingsRepository.findOneBy({ id });
+  }
+
+  create(
+    workspaceId: string,
+    userId: string,
+    dto: CreateMeetingDto,
+  ): Promise<Meeting> {
     return this.meetingsRepository.save(
       this.meetingsRepository.create({
         title: dto.title,
@@ -57,17 +66,18 @@ export class MeetingsService {
         language: dto.language ?? 'en',
         meetingDate: dto.meetingDate ?? null,
         participants: toStored(dto.participants ?? []),
+        workspaceId,
         createdById: userId,
       }),
     );
   }
 
   async update(
-    userId: string,
+    workspaceId: string,
     id: string,
     dto: UpdateMeetingDto,
   ): Promise<Meeting> {
-    const meeting = await this.findOne(userId, id);
+    const meeting = await this.findOne(workspaceId, id);
     // The language is sent to the transcription when the recording starts:
     // changing it afterwards would not match the saved transcript
     if (
@@ -90,12 +100,12 @@ export class MeetingsService {
 
   // ===== Live recording (used by RecordingService) =====
 
-  // Owner check + draft/error → recording. Returns the status to restore if the start fails.
+  // Workspace check + draft/error → recording. Returns the status to restore if the start fails.
   async startRecording(
-    userId: string,
+    workspaceId: string,
     id: string,
   ): Promise<{ meeting: Meeting; previousStatus: MeetingStatus }> {
-    const meeting = await this.findOne(userId, id);
+    const meeting = await this.findOne(workspaceId, id);
     // "error" with a message: the extraction failed, the transcript is saved → retry the extraction instead
     if (meeting.status === 'error' && meeting.errorMessage) {
       throw new ConflictException(
@@ -151,8 +161,8 @@ export class MeetingsService {
   }
 
   // The transcript segments go with it (ON DELETE CASCADE)
-  async remove(userId: string, id: string): Promise<void> {
-    const meeting = await this.findOne(userId, id);
+  async remove(workspaceId: string, id: string): Promise<void> {
+    const meeting = await this.findOne(workspaceId, id);
     if (meeting.status === 'recording') {
       throw new ConflictException(
         'This meeting is being recorded. Stop the recording before deleting it.',

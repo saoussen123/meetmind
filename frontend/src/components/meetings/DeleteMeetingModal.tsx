@@ -67,7 +67,7 @@ export default function DeleteMeetingModal({ meeting, onClose, onDeleted, onUnau
             {meeting && (
                 <div className="flex flex-col gap-4">
                     <p className="text-[15px] text-ink">
-                        Delete «<strong className="font-bold">{meeting.title}</strong>»? Its transcript will be deleted too. This cannot be undone.
+                        Delete “<strong className="font-bold">{meeting.title}</strong>”? Its transcript will be deleted too. This cannot be undone.
                     </p>
                     {recording && (
                         <p id="delete-recording-hint" className="rounded-btn bg-status-review-bg px-4 py-2.5 text-sm font-medium text-status-review-text">

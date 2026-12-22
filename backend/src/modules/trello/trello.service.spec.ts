@@ -16,6 +16,7 @@ import {
 } from './trello-crypto';
 import { dueToIso } from './trello-dates';
 import { TrelloConnection } from './trello-connection.entity';
+import { WorkspaceTrelloTarget } from './workspace-trello-target.entity';
 import { TRELLO_DEFAULT_LISTS } from './trello.constants';
 import {
   TRELLO_API,
@@ -112,6 +113,7 @@ describe('TrelloService', () => {
   let fetchMock: jest.SpyInstance;
 
   const ME = 'user-me';
+  const WS = 'workspace-a';
   const MEETING_ID = '7f8c2a1e-1b2c-4d5e-8f90-123456789abc';
   const TASK_ID = '11111111-1111-4111-8111-111111111111';
   const DEFAULT_BOARD = 'b'.repeat(24);
@@ -141,6 +143,11 @@ describe('TrelloService', () => {
     count: jest.fn(),
   };
   const meetingsRepository = { findOne: jest.fn(), update: jest.fn() };
+  const targetsRepository = {
+    findOne: jest.fn(),
+    upsert: jest.fn(),
+    delete: jest.fn(),
+  };
 
   const meeting = (overrides: Partial<Meeting> = {}) =>
     ({
@@ -149,6 +156,7 @@ describe('TrelloService', () => {
       meetingDate: '2026-12-21',
       startedAt: null,
       createdAt: new Date('2026-12-21T08:00:00Z'),
+      workspaceId: WS,
       createdById: ME,
       trelloBoardId: null,
       trelloBoardName: null,
@@ -186,13 +194,22 @@ describe('TrelloService', () => {
       tokenEncrypted: encryptToken(USER_TOKEN, parseEncryptionKey(ENC_KEY_HEX)),
       trelloMemberId: 'member-1',
       trelloUsername: 'saoussen',
+      ...overrides,
+    }) as TrelloConnection;
+
+  // The workspace's board, chosen by ME (whose token sends the cards)
+  const workspaceTarget = (overrides: Partial<WorkspaceTrelloTarget> = {}) =>
+    ({
+      id: 'target-1',
+      workspaceId: WS,
       boardId: DEFAULT_BOARD,
       boardName: 'MeetMind – Sprint 1',
       boardUrl: 'https://trello.com/b/default',
       listId: DEFAULT_LIST,
       listName: 'To Do',
+      connectedUserId: ME,
       ...overrides,
-    }) as TrelloConnection;
+    }) as WorkspaceTrelloTarget;
 
   // ===== A fake Trello API behind fetch =====
 
@@ -283,6 +300,7 @@ describe('TrelloService', () => {
     meetingsRepository.update.mockResolvedValue(undefined);
     meetingsRepository.findOne.mockResolvedValue(meeting());
     connectionsRepository.findOne.mockResolvedValue(connection());
+    targetsRepository.findOne.mockResolvedValue(workspaceTarget());
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -294,6 +312,10 @@ describe('TrelloService', () => {
         },
         { provide: getRepositoryToken(Task), useValue: tasksRepository },
         { provide: getRepositoryToken(Meeting), useValue: meetingsRepository },
+        {
+          provide: getRepositoryToken(WorkspaceTrelloTarget),
+          useValue: targetsRepository,
+        },
       ],
     }).compile();
 
@@ -354,29 +376,38 @@ describe('TrelloService', () => {
   });
 
   describe('createBoard (POST /trello/boards)', () => {
-    it('saves the new board as the default target', async () => {
-      const board = await service.createBoard(ME, '  MeetMind – Sprint 1  ');
+    it("saves the new board as the workspace's target, sent with the user's token", async () => {
+      const board = await service.createBoard(
+        WS,
+        ME,
+        '  MeetMind – Sprint 1  ',
+      );
 
       expect(boardCalls()[0].body.name).toBe('MeetMind – Sprint 1');
-      expect(connectionsRepository.update).toHaveBeenCalledWith('conn-1', {
-        boardId: NEW_BOARD,
-        boardName: 'MeetMind – Sprint 1',
-        boardUrl: 'https://trello.com/b/new',
-        listId: NEW_TODO_LIST,
-        listName: 'To Do',
-      });
+      expect(targetsRepository.upsert).toHaveBeenCalledWith(
+        {
+          workspaceId: WS,
+          connectedUserId: ME,
+          boardId: NEW_BOARD,
+          boardName: 'MeetMind – Sprint 1',
+          boardUrl: 'https://trello.com/b/new',
+          listId: NEW_TODO_LIST,
+          listName: 'To Do',
+        },
+        ['workspaceId'],
+      );
       expect(board.listName).toBe('To Do');
     });
 
     it('refuses an invalid name (400) without calling Trello', async () => {
-      await expect(service.createBoard(ME, '   ')).rejects.toThrow(
+      await expect(service.createBoard(WS, ME, '   ')).rejects.toThrow(
         BadRequestException,
       );
-      await expect(service.createBoard(ME, 'x'.repeat(101))).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.createBoard(WS, ME, 'x'.repeat(101)),
+      ).rejects.toThrow(BadRequestException);
       expect(fetchMock).not.toHaveBeenCalled();
-      expect(connectionsRepository.update).not.toHaveBeenCalled();
+      expect(targetsRepository.upsert).not.toHaveBeenCalled();
     });
   });
 
@@ -384,7 +415,7 @@ describe('TrelloService', () => {
     it('skips silently when the user has not connected Trello', async () => {
       connectionsRepository.findOne.mockResolvedValue(null);
 
-      const result = await service.sendApprovedTasks(MEETING_ID, ME);
+      const result = await service.sendApprovedTasks(MEETING_ID, WS, ME);
 
       expect(result).toMatchObject({
         connected: false,
@@ -397,19 +428,17 @@ describe('TrelloService', () => {
     it('skips silently when Trello is not configured on the server', async () => {
       env.TRELLO_API_KEY = undefined;
 
-      const result = await service.sendApprovedTasks(MEETING_ID, ME);
+      const result = await service.sendApprovedTasks(MEETING_ID, WS, ME);
 
       expect(result).toMatchObject({ status: 'not_configured' });
       expect(connectionsRepository.findOne).not.toHaveBeenCalled();
     });
 
-    it('skips silently when there is no list (no default, nothing chosen)', async () => {
-      connectionsRepository.findOne.mockResolvedValue(
-        connection({ boardId: null, listId: null, listName: null }),
-      );
+    it('skips silently when there is no list (no workspace board, nothing chosen)', async () => {
+      targetsRepository.findOne.mockResolvedValue(null);
       tasksRepository.find.mockResolvedValue([task()]);
 
-      const result = await service.sendApprovedTasks(MEETING_ID, ME);
+      const result = await service.sendApprovedTasks(MEETING_ID, WS, ME);
 
       expect(result).toMatchObject({ status: 'no_list', sentCount: 0 });
       expect(fetchMock).not.toHaveBeenCalled();
@@ -418,13 +447,13 @@ describe('TrelloService', () => {
     it('only picks the tasks without a card (no duplicates on retry)', async () => {
       tasksRepository.find.mockResolvedValue([]);
 
-      await service.sendApprovedTasks(MEETING_ID, ME);
+      await service.sendApprovedTasks(MEETING_ID, WS, ME);
 
       expect(tasksRepository.find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             meetingId: MEETING_ID,
-            meeting: { createdById: ME },
+            workspaceId: WS,
             trelloCardId: IsNull(),
           }),
         }),
@@ -435,17 +464,17 @@ describe('TrelloService', () => {
     it('never sends a due date before the meeting (wrong year) to Trello', async () => {
       tasksRepository.find.mockResolvedValue([task({ dueDate: '2016-12-26' })]);
 
-      const result = await service.sendApprovedTasks(MEETING_ID, ME);
+      const result = await service.sendApprovedTasks(MEETING_ID, WS, ME);
 
       expect(result).toMatchObject({ sentCount: 1, failedCount: 0 });
       expect(cardCalls()).toHaveLength(1);
       expect(cardCalls()[0].body).not.toHaveProperty('due');
     });
 
-    it('sends to the default target and saves it on the meeting', async () => {
+    it("sends to the workspace's board and saves it on the meeting", async () => {
       tasksRepository.find.mockResolvedValue([task()]);
 
-      const result = await service.sendApprovedTasks(MEETING_ID, ME);
+      const result = await service.sendApprovedTasks(MEETING_ID, WS, ME);
 
       expect(cardCalls()).toHaveLength(1);
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -495,14 +524,14 @@ describe('TrelloService', () => {
         task({ id: 'task-2', title: 'Trello integration', position: 1 }),
       ]);
 
-      const result = await service.sendApprovedTasks(MEETING_ID, ME, {
+      const result = await service.sendApprovedTasks(MEETING_ID, WS, ME, {
         newBoardName: 'Weekly sync – Dec 21',
       });
 
       expect(boardCalls()).toHaveLength(1);
       expect(boardCalls()[0].body.name).toBe('Weekly sync – Dec 21');
-      // The default target stays as it is
-      expect(connectionsRepository.update).not.toHaveBeenCalled();
+      // The workspace's board stays as it is
+      expect(targetsRepository.upsert).not.toHaveBeenCalled();
       // Saved on the meeting before the first card
       expect(meetingsRepository.update).toHaveBeenCalledWith(MEETING_ID, {
         trelloBoardId: NEW_BOARD,
@@ -531,7 +560,7 @@ describe('TrelloService', () => {
     it('again later: reuses the meeting board, no second board and no duplicate cards', async () => {
       // First review: board created, cards sent
       tasksRepository.find.mockResolvedValueOnce([task()]);
-      await service.sendApprovedTasks(MEETING_ID, ME, {
+      await service.sendApprovedTasks(MEETING_ID, WS, ME, {
         newBoardName: 'Weekly sync – Dec 21',
       });
       expect(boardCalls()).toHaveLength(1);
@@ -548,7 +577,7 @@ describe('TrelloService', () => {
         }),
       );
       tasksRepository.find.mockResolvedValueOnce([]);
-      await service.sendApprovedTasks(MEETING_ID, ME, {
+      await service.sendApprovedTasks(MEETING_ID, WS, ME, {
         newBoardName: 'Weekly sync – Dec 21',
       });
 
@@ -556,7 +585,7 @@ describe('TrelloService', () => {
       tasksRepository.find.mockResolvedValueOnce([
         task({ id: 'task-3', title: 'Prepare demo script' }),
       ]);
-      await service.sendApprovedTasks(MEETING_ID, ME, {
+      await service.sendApprovedTasks(MEETING_ID, WS, ME, {
         newBoardName: 'Weekly sync – Dec 21',
       });
 
@@ -568,7 +597,7 @@ describe('TrelloService', () => {
     it('with trelloTarget: checks it and sends to that list, default unchanged', async () => {
       tasksRepository.find.mockResolvedValue([task()]);
 
-      const result = await service.sendApprovedTasks(MEETING_ID, ME, {
+      const result = await service.sendApprovedTasks(MEETING_ID, WS, ME, {
         trelloTarget: {
           boardId: OTHER_BOARD,
           boardName: 'ignored',
@@ -579,7 +608,7 @@ describe('TrelloService', () => {
 
       expect(boardCalls()).toHaveLength(0);
       expect(cardCalls()[0].body.idList).toBe(OTHER_LIST);
-      expect(connectionsRepository.update).not.toHaveBeenCalled();
+      expect(targetsRepository.upsert).not.toHaveBeenCalled();
       // The names come from Trello
       expect(meetingsRepository.update).toHaveBeenCalledWith(MEETING_ID, {
         trelloBoardId: OTHER_BOARD,
@@ -592,6 +621,48 @@ describe('TrelloService', () => {
         sentCount: 1,
         boardName: 'Client project',
       });
+    });
+
+    it("uses the token of the manager who chose the workspace's board", async () => {
+      targetsRepository.findOne.mockResolvedValue(
+        workspaceTarget({ connectedUserId: 'user-boss' }),
+      );
+      tasksRepository.find.mockResolvedValue([task()]);
+
+      const result = await service.sendApprovedTasks(MEETING_ID, WS, ME);
+
+      expect(targetsRepository.findOne).toHaveBeenCalledWith({
+        where: { workspaceId: WS },
+      });
+      expect(connectionsRepository.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: 'user-boss' } }),
+      );
+      expect(result).toMatchObject({ status: 'sent', sentCount: 1 });
+    });
+
+    it('is not_connected when that manager disconnected Trello', async () => {
+      targetsRepository.findOne.mockResolvedValue(
+        workspaceTarget({ connectedUserId: 'user-boss' }),
+      );
+      connectionsRepository.findOne.mockResolvedValue(null);
+      tasksRepository.find.mockResolvedValue([task()]);
+
+      const result = await service.sendApprovedTasks(MEETING_ID, WS, ME);
+
+      expect(result).toMatchObject({ status: 'not_connected', sentCount: 0 });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('never sends a meeting of another workspace', async () => {
+      meetingsRepository.findOne.mockResolvedValue(null);
+      tasksRepository.find.mockResolvedValue([task()]);
+
+      await service.sendApprovedTasks(MEETING_ID, 'workspace-b', ME);
+
+      expect(meetingsRepository.findOne).toHaveBeenCalledWith({
+        where: { id: MEETING_ID, workspaceId: 'workspace-b' },
+      });
+      expect(cardCalls()).toHaveLength(0);
     });
 
     it('stores the error on the task and does not throw when Trello fails', async () => {
@@ -607,7 +678,7 @@ describe('TrelloService', () => {
         throw new TypeError('fetch failed');
       };
 
-      const result = await service.sendApprovedTasks(MEETING_ID, ME);
+      const result = await service.sendApprovedTasks(MEETING_ID, WS, ME);
 
       expect(result).toMatchObject({ sentCount: 0, failedCount: 2 });
       expect(tasksRepository.update).toHaveBeenCalledWith(TASK_ID, {
@@ -625,7 +696,7 @@ describe('TrelloService', () => {
           ? json(500, 'boom')
           : null;
 
-      const result = await service.sendApprovedTasks(MEETING_ID, ME, {
+      const result = await service.sendApprovedTasks(MEETING_ID, WS, ME, {
         newBoardName: 'Weekly sync – Dec 21',
       });
 
@@ -649,7 +720,7 @@ describe('TrelloService', () => {
         task({ trelloCardId: 'card-1' }),
       );
 
-      await expect(service.sendTask(ME, TASK_ID)).rejects.toThrow(
+      await expect(service.sendTask(WS, ME, TASK_ID)).rejects.toThrow(
         ConflictException,
       );
       expect(fetchMock).not.toHaveBeenCalled();
@@ -673,7 +744,7 @@ describe('TrelloService', () => {
         }),
       );
 
-      const view = await service.sendTask(ME, TASK_ID);
+      const view = await service.sendTask(WS, ME, TASK_ID);
 
       expect(cardCalls()[0].body.idList).toBe(NEW_TODO_LIST);
       expect(tasksRepository.update).toHaveBeenCalledWith(
@@ -688,7 +759,7 @@ describe('TrelloService', () => {
     it('stores the token encrypted after checking it with Trello', async () => {
       connectionsRepository.findOne.mockResolvedValue(null);
 
-      const status = await service.connect(ME, USER_TOKEN);
+      const status = await service.connect(WS, ME, USER_TOKEN);
 
       const saved = connectionsRepository.save.mock.calls[0][0] as {
         tokenEncrypted: string;
@@ -705,10 +776,61 @@ describe('TrelloService', () => {
     it('refuses a token Trello does not accept', async () => {
       failOn = () => json(401, 'invalid token');
 
-      await expect(service.connect(ME, 'bad')).rejects.toThrow(
+      await expect(service.connect(WS, ME, 'bad')).rejects.toThrow(
         BadRequestException,
       );
       expect(connectionsRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('drops the boards chosen with the previous account when the Trello account changes', async () => {
+      connectionsRepository.findOne.mockResolvedValue(
+        connection({ trelloMemberId: 'member-old' }),
+      );
+
+      await service.connect(WS, ME, USER_TOKEN);
+
+      expect(targetsRepository.delete).toHaveBeenCalledWith({
+        connectedUserId: ME,
+      });
+    });
+
+    it('disconnecting removes the boards whose cards used this token', async () => {
+      await service.disconnect(ME);
+
+      expect(targetsRepository.delete).toHaveBeenCalledWith({
+        connectedUserId: ME,
+      });
+      expect(connectionsRepository.delete).toHaveBeenCalledWith({
+        userId: ME,
+      });
+    });
+  });
+
+  describe('status and recent', () => {
+    it("shows the user's own account and the workspace's board", async () => {
+      targetsRepository.findOne.mockResolvedValue(
+        workspaceTarget({ connectedUserId: 'user-boss' }),
+      );
+
+      await expect(service.status(WS, ME)).resolves.toMatchObject({
+        connected: true,
+        username: 'saoussen',
+        boardId: DEFAULT_BOARD,
+        listName: 'To Do',
+        targetConnectedByMe: false,
+      });
+    });
+
+    it('counts only the tasks of the workspace', async () => {
+      tasksRepository.count.mockResolvedValue(3);
+      tasksRepository.find.mockResolvedValue([]);
+
+      const recent = await service.recent(WS, ME, 5);
+
+      expect(tasksRepository.count).toHaveBeenCalledWith({
+        where: { workspaceId: WS, trelloCardId: expect.anything() },
+      });
+      expect(recent).toMatchObject({ connected: true, sentCount: 3 });
     });
   });
 });

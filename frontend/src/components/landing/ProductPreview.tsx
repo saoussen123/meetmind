@@ -2,10 +2,10 @@ import SpeakerAvatar from "@/components/landing/SpeakerAvatar";
 import styles from "@/components/landing/ProductPreview.module.css";
 
 const transcript = [
-    { speaker: "a", text: "On finit l'API meetings avant vendredi.", className: styles.line1 },
-    { speaker: "b", text: "Je m'occupe de l'intégration Trello.", className: styles.line2 },
-    { speaker: "a", text: "Ok, et la démo est lundi à 10h.", className: styles.line3 },
-    { speaker: "b", text: "Je prépare le script de la démo.", className: styles.line4 },
+    { speaker: "a", text: "Let's finish the meetings API before Friday.", className: styles.line1 },
+    { speaker: "b", text: "I'll take care of the Trello integration.", className: styles.line2 },
+    { speaker: "a", text: "OK, and the demo is on Monday at 10.", className: styles.line3 },
+    { speaker: "b", text: "I'll prepare the demo script.", className: styles.line4 },
 ] as const;
 
 const tasks = [

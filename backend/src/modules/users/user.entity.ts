@@ -37,6 +37,10 @@ export class User {
   @Column({ type: 'varchar', nullable: true })
   avatarUrl: string | null;
 
+  // "Developer", "Designer"…: shown in the members list, gives no permission (roles do)
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  jobTitle: string | null;
+
   // Settings: email each assignee when the user approves tasks
   @Column({ type: 'boolean', default: true })
   emailAssignees: boolean;

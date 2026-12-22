@@ -28,7 +28,7 @@ export default function TrelloCallbackPage() {
         }
 
         connectTrello(token)
-            .then(() => router.replace("/settings?trello=connected"))
+            .then(() => router.replace("/settings?tab=integrations&trello=connected"))
             .catch((err: unknown) => {
                 if (err instanceof ApiError && err.status === 401) {
                     clearSession();
@@ -44,7 +44,7 @@ export default function TrelloCallbackPage() {
             <div role="alert" className="card flex flex-col items-center gap-3 px-5 py-12 text-center">
                 <p className="text-[17px] font-bold text-ink">Trello could not be connected</p>
                 <p className="max-w-[420px] text-[15px] text-danger">{error}</p>
-                <Link href="/settings" className="btn-outline mt-2">
+                <Link href="/settings?tab=integrations" className="btn-outline mt-2">
                     Back to Settings
                 </Link>
             </div>

@@ -4,13 +4,14 @@ import TaskStatusBadge from "@/components/meetings/TaskStatusBadge";
 import Assignee from "@/components/tasks/Assignee";
 import DueDate from "@/components/tasks/DueDate";
 import Modal from "@/components/ui/Modal";
-import { formatNumericDate } from "@/lib/dates";
+import { formatFullDate } from "@/lib/dates";
 import type { ApiTask } from "@/types";
 
 type TaskDetailsModalProps = {
     task: ApiTask | null; // null = closed
     onClose: () => void;
-    onEdit: (task: ApiTask) => void;
+    // Absent for a member / viewer: only the project manager edits a task
+    onEdit?: (task: ApiTask) => void;
 };
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -34,9 +35,11 @@ export default function TaskDetailsModal({ task, onClose, onEdit }: TaskDetailsM
                         <button type="button" onClick={onClose} className="btn-outline">
                             Close
                         </button>
-                        <button type="button" onClick={() => onEdit(task)} className="btn-primary">
-                            Edit task
-                        </button>
+                        {onEdit && (
+                            <button type="button" onClick={() => onEdit(task)} className="btn-primary">
+                                Edit task
+                            </button>
+                        )}
                     </>
                 )
             }
@@ -60,7 +63,7 @@ export default function TaskDetailsModal({ task, onClose, onEdit }: TaskDetailsM
                             <Link href={`/meetings/${task.meeting.id}`} className="font-semibold">
                                 {task.meeting.title}
                             </Link>
-                            <span className="block text-[13px] text-muted">{formatNumericDate(task.meeting.date)}</span>
+                            <span className="block text-[13px] text-muted">{formatFullDate(task.meeting.date)}</span>
                         </Field>
                     </dl>
 

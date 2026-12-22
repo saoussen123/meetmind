@@ -1,14 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Logo from "@/components/ui/Logo";
 import { API_URL, apiPost, ApiError } from "@/lib/api";
 import { saveSession } from "@/lib/auth";
+import { nextFromUrl, rememberNextPath } from "@/lib/workspace";
 import type { AuthResponse } from "@/types";
 
 const GOOGLE_AUTH_URL = API_URL + "/auth/google";
+
+// ?next=/invite/… read on the client (null during server rendering), without useSearchParams/Suspense
+const noSubscribe = () => () => {};
+const getServerNext = () => null;
 
 export default function RegisterPage() {
     const router = useRouter();
@@ -20,6 +25,7 @@ export default function RegisterPage() {
     const [acceptTerms, setAcceptTerms] = useState(false);
     const [error, setError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const next = useSyncExternalStore(noSubscribe, nextFromUrl, getServerNext);
 
     const rules = [
         { label: "8 characters", valid: password.length >= 8 },
@@ -49,7 +55,7 @@ export default function RegisterPage() {
         try {
             const session = await apiPost<AuthResponse>("/auth/register", { firstName, lastName, email, password });
             saveSession(session);
-            router.push("/dashboard");
+            router.push(next ?? "/dashboard");
         } catch (err) {
             // Backend messages: "An account already exists with this email.", validation errors...
             setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
@@ -64,7 +70,7 @@ export default function RegisterPage() {
                 <Logo size="md" href="/" />
                 <p className="text-[15px] text-muted">
                     Already have an account?{" "}
-                    <Link href="/login" className="font-bold">
+                    <Link href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"} className="font-bold">
                         Sign in
                     </Link>
                 </p>
@@ -190,7 +196,7 @@ export default function RegisterPage() {
 
                 <div className="flex items-center justify-center gap-4 border-t border-line pt-6">
                     <span className="text-[15px] text-muted">or sign up with</span>
-                    <Link href={GOOGLE_AUTH_URL} className="btn-outline">
+                    <Link href={GOOGLE_AUTH_URL} onClick={() => rememberNextPath(next)} className="btn-outline">
                         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <circle cx="12" cy="12" r="9" />
                             <path d="M3 12h18" />

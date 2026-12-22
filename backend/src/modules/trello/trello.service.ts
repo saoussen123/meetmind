@@ -25,6 +25,7 @@ import {
 } from './trello-crypto';
 import { dueToIso } from './trello-dates';
 import { TrelloConnection } from './trello-connection.entity';
+import { WorkspaceTrelloTarget } from './workspace-trello-target.entity';
 import {
   BOARD_NAME_MAX_LENGTH,
   TRELLO_DEFAULT_LISTS,
@@ -57,6 +58,8 @@ export type TrelloStatus = {
   boardUrl: string | null;
   listId: string | null;
   listName: string | null;
+  // The workspace's board was chosen by this user (their token sends the cards)
+  targetConnectedByMe: boolean;
 };
 
 // The Trello part of a review: only for this meeting, the default board stays as it is
@@ -90,7 +93,7 @@ export type TrelloRecentTask = {
 
 export type TrelloRecent = {
   connected: boolean;
-  sentCount: number; // all the user's tasks sent to Trello
+  sentCount: number; // all the workspace's tasks sent to Trello
   tasks: TrelloRecentTask[];
 };
 
@@ -145,7 +148,8 @@ export function validBoardName(name: unknown): string {
   return trimmed;
 }
 
-// Each user connects their own Trello account; approved tasks become cards in their chosen list
+// Each user connects their own Trello account; a project manager chooses the workspace's board with it.
+// Approved tasks become cards in that board, sent with the token of whoever chose it.
 @Injectable()
 export class TrelloService {
   private readonly logger = new Logger(TrelloService.name);
@@ -156,6 +160,8 @@ export class TrelloService {
     private readonly config: ConfigService,
     @InjectRepository(TrelloConnection)
     private readonly connectionsRepository: Repository<TrelloConnection>,
+    @InjectRepository(WorkspaceTrelloTarget)
+    private readonly targetsRepository: Repository<WorkspaceTrelloTarget>,
     @InjectRepository(Task)
     private readonly tasksRepository: Repository<Task>,
     @InjectRepository(Meeting)
@@ -377,10 +383,16 @@ export class TrelloService {
     });
   }
 
-  // ===== Connection (one per user) =====
+  // ===== Connection (one Trello account per user) =====
 
   private findConnection(userId: string): Promise<TrelloConnection | null> {
     return this.connectionsRepository.findOne({ where: { userId } });
+  }
+
+  private findTarget(
+    workspaceId: string,
+  ): Promise<WorkspaceTrelloTarget | null> {
+    return this.targetsRepository.findOne({ where: { workspaceId } });
   }
 
   // The connection with its decrypted token; 400 when Trello is not connected
@@ -395,11 +407,6 @@ export class TrelloService {
         tokenEncrypted: true,
         trelloMemberId: true,
         trelloUsername: true,
-        boardId: true,
-        boardName: true,
-        boardUrl: true,
-        listId: true,
-        listName: true,
       },
     });
     if (!connection) {
@@ -446,22 +453,31 @@ export class TrelloService {
     return { url: `https://trello.com/1/authorize?${params.toString()}` };
   }
 
-  async status(userId: string): Promise<TrelloStatus> {
-    const connection = await this.findConnection(userId);
+  // The user's own Trello account, and the board of the workspace (whoever chose it)
+  async status(workspaceId: string, userId: string): Promise<TrelloStatus> {
+    const [connection, target] = await Promise.all([
+      this.findConnection(userId),
+      this.findTarget(workspaceId),
+    ]);
     return {
       configured: this.apiKey() !== null,
       connected: connection !== null,
       username: connection?.trelloUsername ?? null,
-      boardId: connection?.boardId ?? null,
-      boardName: connection?.boardName ?? null,
-      boardUrl: connection?.boardUrl ?? null,
-      listId: connection?.listId ?? null,
-      listName: connection?.listName ?? null,
+      boardId: target?.boardId ?? null,
+      boardName: target?.boardName ?? null,
+      boardUrl: target?.boardUrl ?? null,
+      listId: target?.listId ?? null,
+      listName: target?.listName ?? null,
+      targetConnectedByMe: target ? target.connectedUserId === userId : false,
     };
   }
 
   // POST /trello/connect: the token is checked with Trello, then stored encrypted
-  async connect(userId: string, token: string): Promise<TrelloStatus> {
+  async connect(
+    workspaceId: string,
+    userId: string,
+    token: string,
+  ): Promise<TrelloStatus> {
     const key = this.encryptionKey();
     let member: TrelloMember;
     try {
@@ -478,24 +494,23 @@ export class TrelloService {
     }
 
     const existing = await this.findConnection(userId);
-    // Same Trello account: keep the chosen board and list
-    const sameAccount = existing?.trelloMemberId === member.id;
+    // Another Trello account: the boards this user chose belong to the old one
+    if (existing && existing.trelloMemberId !== member.id) {
+      await this.targetsRepository.delete({ connectedUserId: userId });
+    }
     await this.connectionsRepository.save({
       ...(existing ? { id: existing.id } : {}),
       userId,
       tokenEncrypted: encryptToken(token, key),
       trelloMemberId: member.id,
       trelloUsername: member.username,
-      boardId: sameAccount ? existing.boardId : null,
-      boardName: sameAccount ? existing.boardName : null,
-      boardUrl: sameAccount ? existing.boardUrl : null,
-      listId: sameAccount ? existing.listId : null,
-      listName: sameAccount ? existing.listName : null,
     });
-    return this.status(userId);
+    return this.status(workspaceId, userId);
   }
 
+  // The boards this user chose for their workspaces go too: their token sent the cards
   async disconnect(userId: string): Promise<void> {
+    await this.targetsRepository.delete({ connectedUserId: userId });
     await this.connectionsRepository.delete({ userId });
   }
 
@@ -514,40 +529,69 @@ export class TrelloService {
     return lists.map(({ id, name }) => ({ id, name }));
   }
 
-  private async saveDefaultTarget(
-    connectionId: string,
+  // The workspace's board, sent with this user's token from now on
+  private async saveWorkspaceTarget(
+    workspaceId: string,
+    userId: string,
     target: BoardTarget,
   ): Promise<void> {
-    await this.connectionsRepository.update(connectionId, {
-      boardId: target.boardId,
-      boardName: target.boardName.slice(0, 200),
-      boardUrl: target.boardUrl,
-      listId: target.listId,
-      listName: target.listName.slice(0, 200),
-    });
+    await this.targetsRepository.upsert(
+      {
+        workspaceId,
+        connectedUserId: userId,
+        boardId: target.boardId,
+        boardName: target.boardName.slice(0, 200),
+        boardUrl: target.boardUrl,
+        listId: target.listId,
+        listName: target.listName.slice(0, 200),
+      },
+      ['workspaceId'],
+    );
   }
 
   // PATCH /trello/target: the list must belong to the board; the names come from Trello
-  async setTarget(userId: string, dto: TrelloTargetDto): Promise<TrelloStatus> {
-    const { connection, token } = await this.connectionWithToken(userId);
+  async setTarget(
+    workspaceId: string,
+    userId: string,
+    dto: TrelloTargetDto,
+  ): Promise<TrelloStatus> {
+    const { token } = await this.connectionWithToken(userId);
     const target = await this.trelloRequest(() => this.checkTarget(token, dto));
-    await this.saveDefaultTarget(connection.id, target);
-    return this.status(userId);
+    await this.saveWorkspaceTarget(workspaceId, userId, target);
+    return this.status(workspaceId, userId);
   }
 
-  // POST /trello/boards: a new board with the 5 default lists, saved as the user's default target
-  async createBoard(userId: string, name: string): Promise<BoardTarget> {
+  // POST /trello/boards: a new board with the 5 default lists, saved as the workspace's target
+  async createBoard(
+    workspaceId: string,
+    userId: string,
+    name: string,
+  ): Promise<BoardTarget> {
     const boardName = validBoardName(name);
-    const { connection, token } = await this.connectionWithToken(userId);
+    const { token } = await this.connectionWithToken(userId);
     const board = await this.trelloRequest(() =>
       this.createBoardWithLists(token, boardName),
     );
-    await this.saveDefaultTarget(connection.id, board);
-    this.logger.log(`Trello board created and set as default (user ${userId})`);
+    await this.saveWorkspaceTarget(workspaceId, userId, board);
+    this.logger.log(
+      `Trello board created and set as default (workspace ${workspaceId})`,
+    );
     return board;
   }
 
   // ===== Sending tasks =====
+
+  // Whose Trello token sends to a board: the user who chose the workspace's board for that board,
+  // else the acting project manager (a board they picked or created themself)
+  private tokenOwner(
+    target: WorkspaceTrelloTarget | null,
+    boardId: string | null,
+    actingUserId: string,
+  ): string {
+    return target && (!boardId || boardId === target.boardId)
+      ? target.connectedUserId
+      : actingUserId;
+  }
 
   // Creates the card and records it on the task; on failure the error is stored instead. Never throws.
   private async sendOne(
@@ -573,11 +617,11 @@ export class TrelloService {
   }
 
   // The meeting's board: the one already saved on it (a retry never creates a second board),
-  // else a new board, else the chosen list, else the user's default. Saved on the meeting
-  // BEFORE any card is sent. null: no target at all (no default list chosen).
+  // else a new board, else the chosen list, else the workspace's. Saved on the meeting
+  // BEFORE any card is sent. null: no target at all (no workspace board chosen).
   private async meetingTarget(
     meeting: Meeting,
-    connection: TrelloConnection,
+    workspaceTarget: WorkspaceTrelloTarget | null,
     token: string,
     choice: TrelloReviewChoice,
   ): Promise<BoardTarget | null> {
@@ -593,20 +637,20 @@ export class TrelloService {
 
     let target: BoardTarget | null;
     if (choice.newBoardName) {
-      // Only for this meeting: the default target is not changed
+      // Only for this meeting: the workspace's board is not changed
       target = await this.createBoardWithLists(
         token,
         validBoardName(choice.newBoardName),
       );
     } else if (choice.trelloTarget) {
       target = await this.checkTarget(token, choice.trelloTarget);
-    } else if (connection.boardId && connection.listId) {
+    } else if (workspaceTarget) {
       target = {
-        boardId: connection.boardId,
-        boardName: connection.boardName ?? '',
-        boardUrl: connection.boardUrl,
-        listId: connection.listId,
-        listName: connection.listName ?? '',
+        boardId: workspaceTarget.boardId,
+        boardName: workspaceTarget.boardName,
+        boardUrl: workspaceTarget.boardUrl,
+        listId: workspaceTarget.listId,
+        listName: workspaceTarget.listName,
       };
     } else {
       return null;
@@ -623,9 +667,11 @@ export class TrelloService {
   }
 
   // After the review: every approved task of the meeting not sent yet becomes a card.
-  // Skips silently when Trello is not connected or has no list. Never throws.
+  // userId: the approving project manager. Skips silently when Trello is not connected or has no list.
+  // Never throws.
   async sendApprovedTasks(
     meetingId: string,
+    workspaceId: string,
     userId: string,
     choice: TrelloReviewChoice = {},
   ): Promise<TrelloSendResult> {
@@ -645,19 +691,27 @@ export class TrelloService {
     if (this.sending.has(meetingId)) return empty;
     this.sending.add(meetingId);
     try {
-      const connection = await this.findConnection(userId);
+      const meeting = await this.meetingsRepository.findOne({
+        where: { id: meetingId, workspaceId },
+      });
+      if (!meeting) return empty;
+      const workspaceTarget = await this.findTarget(workspaceId);
+
+      // A board picked or created at the review is the acting user's (from their own account)
+      const chosen = Boolean(choice.newBoardName || choice.trelloTarget);
+      const ownerId =
+        chosen && !meeting.trelloListId
+          ? userId
+          : this.tokenOwner(workspaceTarget, meeting.trelloBoardId, userId);
+      const connection = await this.findConnection(ownerId);
       if (!connection) {
         return { ...empty, connected: false, status: 'not_connected' };
       }
-      const meeting = await this.meetingsRepository.findOne({
-        where: { id: meetingId, createdById: userId },
-      });
-      if (!meeting) return empty;
 
       const tasks = (await this.tasksRepository.find({
         where: {
           meetingId,
-          meeting: { createdById: userId },
+          workspaceId,
           status: In([...APPROVED_TASK_STATUSES]),
           trelloCardId: IsNull(),
         },
@@ -683,10 +737,10 @@ export class TrelloService {
 
       let token: string;
       try {
-        token = (await this.connectionWithToken(userId)).token;
+        token = (await this.connectionWithToken(ownerId)).token;
       } catch (error) {
         this.logger.warn(
-          `Trello token unreadable (user ${userId}): ${(error as Error).message}`,
+          `Trello token unreadable (user ${ownerId}): ${(error as Error).message}`,
         );
         return failAll(
           'The Trello token could not be read: connect Trello again in Settings.',
@@ -695,8 +749,7 @@ export class TrelloService {
 
       // Nothing to send and no board yet: do not create a board for nothing
       if (tasks.length === 0 && !meeting.trelloListId) {
-        const pending = choice.newBoardName || choice.trelloTarget;
-        if (!pending && !connection.listId) {
+        if (!chosen && !workspaceTarget) {
           return { ...empty, status: 'no_list' };
         }
         return empty;
@@ -704,7 +757,12 @@ export class TrelloService {
 
       let target: BoardTarget | null;
       try {
-        target = await this.meetingTarget(meeting, connection, token, choice);
+        target = await this.meetingTarget(
+          meeting,
+          workspaceTarget,
+          token,
+          choice,
+        );
       } catch (error) {
         const message = describeError(error);
         this.logger.warn(
@@ -738,9 +796,13 @@ export class TrelloService {
   }
 
   // POST /trello/tasks/:id/send: send (or retry) one approved task, to its meeting's list
-  async sendTask(userId: string, taskId: string): Promise<TaskView> {
+  async sendTask(
+    workspaceId: string,
+    userId: string,
+    taskId: string,
+  ): Promise<TaskView> {
     const task = (await this.tasksRepository.findOne({
-      where: { id: taskId, meeting: { createdById: userId } },
+      where: { id: taskId, workspaceId },
       relations: { meeting: true },
     })) as (Task & { meeting: Meeting }) | null;
     if (!task) {
@@ -755,13 +817,19 @@ export class TrelloService {
       throw new ConflictException('This task is already on Trello.');
     }
 
-    const { connection, token } = await this.connectionWithToken(userId);
-    const listId = task.meeting.trelloListId ?? connection.listId;
+    const workspaceTarget = await this.findTarget(workspaceId);
+    const listId = task.meeting.trelloListId ?? workspaceTarget?.listId;
     if (!listId) {
       throw new BadRequestException(
         'Choose a Trello board and list in Settings first.',
       );
     }
+    const ownerId = this.tokenOwner(
+      workspaceTarget,
+      task.meeting.trelloBoardId,
+      userId,
+    );
+    const { token } = await this.connectionWithToken(ownerId);
     this.requireApiKey();
     await this.sendOne(token, listId, task);
 
@@ -772,14 +840,19 @@ export class TrelloService {
     return toView(updated);
   }
 
-  // GET /trello/recent: the last tasks sent, for the dashboard
-  async recent(userId: string, limit: number): Promise<TrelloRecent> {
+  // GET /trello/recent: the workspace's last tasks sent, for the dashboard
+  async recent(
+    workspaceId: string,
+    userId: string,
+    limit: number,
+  ): Promise<TrelloRecent> {
     const sentWhere = {
-      meeting: { createdById: userId },
+      workspaceId,
       trelloCardId: Not(IsNull()),
     };
-    const [connection, sentCount, tasks] = await Promise.all([
+    const [connection, target, sentCount, tasks] = await Promise.all([
       this.findConnection(userId),
+      this.findTarget(workspaceId),
       this.tasksRepository.count({ where: sentWhere }),
       this.tasksRepository.find({
         where: sentWhere,
@@ -789,7 +862,8 @@ export class TrelloService {
       }),
     ]);
     return {
-      connected: connection !== null,
+      // The workspace sends to Trello (a board is chosen), or this user has their own account connected
+      connected: target !== null || connection !== null,
       sentCount,
       tasks: tasks.map((task) => ({
         id: task.id,

@@ -1,8 +1,13 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ILike, In, IsNull, LessThan } from 'typeorm';
 import { Meeting } from '../meetings/meeting.entity';
+import { WorkspacesService } from '../workspaces/workspaces.service';
 import { Task } from './task.entity';
 import { compareTasks, isOverdue, TasksService } from './tasks.service';
 
@@ -16,11 +21,14 @@ describe('TasksService', () => {
   };
 
   const ME = 'user-me';
+  const WS = 'workspace-a';
+  const MANAGER = { userId: ME, role: 'manager' as const };
+  const workspaces = { directory: jest.fn() };
   // Monday 7 December 2026, 21:00 local time
   const NOW = new Date(2026, 11, 7, 21, 0);
   const TODAY = '2026-12-07';
   const APPROVED = In(['todo', 'in_progress', 'done']);
-  const mine = { meeting: { createdById: ME } };
+  const mine = { workspaceId: WS };
 
   const meeting = {
     id: 'meeting-1',
@@ -52,11 +60,13 @@ describe('TasksService', () => {
     repository.find.mockResolvedValue([]);
     repository.count.mockResolvedValue(0);
     repository.save.mockImplementation((t: Task) => Promise.resolve(t));
+    workspaces.directory.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TasksService,
         { provide: getRepositoryToken(Task), useValue: repository },
+        { provide: WorkspacesService, useValue: workspaces },
       ],
     }).compile();
 
@@ -86,8 +96,8 @@ describe('TasksService', () => {
   });
 
   describe('findAll', () => {
-    it('returns only the approved tasks of the current user meetings', async () => {
-      await tasksService.findAll(ME, {}, NOW);
+    it('returns only the approved tasks of the active workspace', async () => {
+      await tasksService.findAll(WS, {}, NOW);
 
       expect(repository.find).toHaveBeenCalledWith({
         where: [{ ...mine, status: APPROVED }],
@@ -97,7 +107,7 @@ describe('TasksService', () => {
 
     it('filters by status, meeting and title (wildcards escaped)', async () => {
       await tasksService.findAll(
-        ME,
+        WS,
         { status: 'in_progress', meetingId: 'meeting-1', search: '50%_off' },
         NOW,
       );
@@ -116,7 +126,7 @@ describe('TasksService', () => {
     });
 
     it('matches the assignee by name or by email', async () => {
-      await tasksService.findAll(ME, { assignee: 'adam@example.com' }, NOW);
+      await tasksService.findAll(WS, { assignee: 'adam@example.com' }, NOW);
 
       const base = { ...mine, status: APPROVED };
       expect(repository.find).toHaveBeenCalledWith({
@@ -129,7 +139,7 @@ describe('TasksService', () => {
     });
 
     it('"unassigned" means no name and no email', async () => {
-      await tasksService.findAll(ME, { assignee: 'Unassigned' }, NOW);
+      await tasksService.findAll(WS, { assignee: 'Unassigned' }, NOW);
 
       expect(repository.find).toHaveBeenCalledWith({
         where: [
@@ -145,7 +155,7 @@ describe('TasksService', () => {
     });
 
     it('overdue: due before today and not done', async () => {
-      await tasksService.findAll(ME, { overdue: true }, NOW);
+      await tasksService.findAll(WS, { overdue: true }, NOW);
 
       expect(repository.find).toHaveBeenCalledWith({
         where: [
@@ -161,7 +171,7 @@ describe('TasksService', () => {
 
     it('overdue + done returns nothing without a query', async () => {
       await expect(
-        tasksService.findAll(ME, { overdue: true, status: 'done' }, NOW),
+        tasksService.findAll(WS, { overdue: true, status: 'done' }, NOW),
       ).resolves.toEqual([]);
       expect(repository.find).not.toHaveBeenCalled();
     });
@@ -186,7 +196,7 @@ describe('TasksService', () => {
         overdue,
       ]);
 
-      const result = await tasksService.findAll(ME, {}, NOW);
+      const result = await tasksService.findAll(WS, {}, NOW);
 
       expect(result.map((t) => t.title)).toEqual([
         'overdue',
@@ -203,7 +213,7 @@ describe('TasksService', () => {
         task({ id: 't1', title: 'Send the mockups' }),
       ]);
 
-      const [view] = await tasksService.findAll(ME, {}, NOW);
+      const [view] = await tasksService.findAll(WS, {}, NOW);
 
       expect(view).toMatchObject({
         id: 't1',
@@ -228,7 +238,7 @@ describe('TasksService', () => {
         }),
       ]);
 
-      const [view] = await tasksService.findAll(ME, {}, NOW);
+      const [view] = await tasksService.findAll(WS, {}, NOW);
 
       expect(view.meeting.date).toBe(startedAt.toISOString());
     });
@@ -241,14 +251,14 @@ describe('TasksService', () => {
   });
 
   describe('summary', () => {
-    it('counts the current user tasks per status and the overdue ones', async () => {
+    it('counts the workspace tasks per status and the overdue ones', async () => {
       repository.count
         .mockResolvedValueOnce(4)
         .mockResolvedValueOnce(2)
         .mockResolvedValueOnce(7)
         .mockResolvedValueOnce(1);
 
-      await expect(tasksService.summary(ME, NOW)).resolves.toEqual({
+      await expect(tasksService.summary(WS, NOW)).resolves.toEqual({
         todo: 4,
         inProgress: 2,
         done: 7,
@@ -274,14 +284,14 @@ describe('TasksService', () => {
   });
 
   describe('update', () => {
-    it('looks the task up among the current user meetings only', async () => {
+    it('looks the task up in the active workspace only', async () => {
       repository.findOne.mockResolvedValue(null);
 
       await expect(
-        tasksService.update(ME, 'task-x', { status: 'done' }),
+        tasksService.update(WS, 'task-x', { status: 'done' }, MANAGER),
       ).rejects.toThrow(NotFoundException);
       expect(repository.findOne).toHaveBeenCalledWith({
-        where: { id: 'task-x', meeting: { createdById: ME } },
+        where: { id: 'task-x', workspaceId: WS },
         relations: { meeting: true },
       });
       expect(repository.save).not.toHaveBeenCalled();
@@ -293,7 +303,7 @@ describe('TasksService', () => {
         repository.findOne.mockResolvedValue(task({ status }));
 
         await expect(
-          tasksService.update(ME, 'task-x', { status: 'done' }),
+          tasksService.update(WS, 'task-x', { status: 'done' }, MANAGER),
         ).rejects.toThrow(BadRequestException);
         expect(repository.save).not.toHaveBeenCalled();
       },
@@ -303,7 +313,7 @@ describe('TasksService', () => {
       repository.findOne.mockResolvedValue(task());
 
       await expect(
-        tasksService.update(ME, 'task-x', { title: undefined }),
+        tasksService.update(WS, 'task-x', { title: undefined }, MANAGER),
       ).rejects.toThrow('Nothing to update.');
     });
 
@@ -311,9 +321,14 @@ describe('TasksService', () => {
       const existing = task({ title: 'Keep me', assigneeName: 'Adam' });
       repository.findOne.mockResolvedValue(existing);
 
-      const view = await tasksService.update(ME, existing.id, {
-        status: 'in_progress',
-      });
+      const view = await tasksService.update(
+        WS,
+        existing.id,
+        {
+          status: 'in_progress',
+        },
+        MANAGER,
+      );
 
       expect(view).toMatchObject({
         status: 'in_progress',
@@ -326,12 +341,17 @@ describe('TasksService', () => {
       const existing = task({ assigneeName: 'Adam', dueDate: '2026-12-11' });
       repository.findOne.mockResolvedValue(existing);
 
-      const view = await tasksService.update(ME, existing.id, {
-        title: 'Send the final mockups',
-        assigneeName: null,
-        assigneeEmail: 'feriel@example.com',
-        dueDate: null,
-      });
+      const view = await tasksService.update(
+        WS,
+        existing.id,
+        {
+          title: 'Send the final mockups',
+          assigneeName: null,
+          assigneeEmail: 'feriel@example.com',
+          dueDate: null,
+        },
+        MANAGER,
+      );
 
       expect(repository.save).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -343,6 +363,107 @@ describe('TasksService', () => {
         }),
       );
       expect(view.meeting.id).toBe('meeting-1');
+    });
+
+    it('links a new assignee to the matching workspace member', async () => {
+      const existing = task({ assigneeName: 'Adam' });
+      repository.findOne.mockResolvedValue(existing);
+      workspaces.directory.mockResolvedValue([
+        {
+          userId: 'user-feriel',
+          name: 'Férièl Aouida',
+          email: 'feriel@example.com',
+        },
+      ]);
+
+      const view = await tasksService.update(
+        WS,
+        existing.id,
+        { assigneeName: 'feriel' },
+        MANAGER,
+      );
+
+      expect(workspaces.directory).toHaveBeenCalledWith(WS);
+      expect(view.assigneeUserId).toBe('user-feriel');
+    });
+  });
+
+  // ===== Roles =====
+  describe('update by a member', () => {
+    const MEMBER = { userId: 'user-member', role: 'member' as const };
+
+    it('changes the status of a task assigned to them', async () => {
+      repository.findOne.mockResolvedValue(
+        task({ assigneeUserId: 'user-member' }),
+      );
+
+      const view = await tasksService.update(
+        WS,
+        'task-x',
+        { status: 'done' },
+        MEMBER,
+      );
+
+      expect(view.status).toBe('done');
+      expect(repository.save).toHaveBeenCalled();
+    });
+
+    it("cannot change the status of someone else's task (403)", async () => {
+      repository.findOne.mockResolvedValue(
+        task({ assigneeUserId: 'user-other' }),
+      );
+
+      await expect(
+        tasksService.update(WS, 'task-x', { status: 'done' }, MEMBER),
+      ).rejects.toThrow(ForbiddenException);
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('cannot change an unassigned task (403)', async () => {
+      repository.findOne.mockResolvedValue(task({ assigneeUserId: null }));
+
+      await expect(
+        tasksService.update(WS, 'task-x', { status: 'done' }, MEMBER),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('cannot edit other fields, even of their own task (403)', async () => {
+      repository.findOne.mockResolvedValue(
+        task({ assigneeUserId: 'user-member' }),
+      );
+
+      await expect(
+        tasksService.update(
+          WS,
+          'task-x',
+          { status: 'done', title: 'Renamed' },
+          MEMBER,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+  });
+
+  it('a viewer cannot change any task, even one assigned to them (403)', async () => {
+    repository.findOne.mockResolvedValue(task({ assigneeUserId: 'user-v' }));
+
+    await expect(
+      tasksService.update(
+        WS,
+        'task-x',
+        { status: 'done' },
+        { userId: 'user-v', role: 'viewer' },
+      ),
+    ).rejects.toThrow(ForbiddenException);
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it('"My tasks" lists the tasks assigned to the current user', async () => {
+    await tasksService.findAll(WS, { mine: true }, NOW, ME);
+
+    expect(repository.find).toHaveBeenCalledWith({
+      where: [{ ...mine, status: APPROVED, assigneeUserId: ME }],
+      relations: { meeting: true },
     });
   });
 });

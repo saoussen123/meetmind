@@ -9,6 +9,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { User } from '../users/user.entity';
+import { Workspace } from '../workspaces/workspace.entity';
 import type { Participant } from './participants';
 
 export const MEETING_STATUSES = [
@@ -87,7 +88,16 @@ export class Meeting {
   @Column({ type: 'varchar', length: 200, nullable: true })
   trelloListName: string | null;
 
-  // Owner of the meeting: every query is scoped to it
+  // The workspace the meeting belongs to: every query is scoped to it (X-Workspace-Id)
+  @ManyToOne(() => Workspace, { nullable: false, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'workspaceId' })
+  workspace?: Workspace;
+
+  @Index()
+  @Column({ type: 'uuid' })
+  workspaceId: string;
+
+  // Who created the meeting (a project manager of its workspace)
   @ManyToOne(() => User, { nullable: false, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'createdById' })
   createdBy?: User;

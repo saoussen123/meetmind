@@ -10,6 +10,9 @@ type TasksToolbarProps = {
     onOverdueOnlyChange: (overdueOnly: boolean) => void;
     view: TasksView;
     onViewChange: (view: TasksView) => void;
+    // "My tasks": only the tasks assigned to me (the default for a member)
+    mine: boolean;
+    onMineChange: (mine: boolean) => void;
 };
 
 // Same look as the Meetings filters
@@ -30,6 +33,8 @@ export default function TasksToolbar({
     onOverdueOnlyChange,
     view,
     onViewChange,
+    mine,
+    onMineChange,
 }: TasksToolbarProps) {
     return (
         <div className="card flex flex-col gap-3 px-5 py-4">
@@ -85,6 +90,10 @@ export default function TasksToolbar({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+                <button type="button" aria-pressed={mine} onClick={() => onMineChange(!mine)} className={chipClassName(mine)}>
+                    My tasks
+                </button>
+                <span aria-hidden="true" className="mx-1.5 hidden h-6 w-px bg-line sm:block" />
                 <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-1.5">
                     {TASK_STATUS_FILTERS.map((f) => (
                         <button key={f.value} type="button" aria-pressed={status === f.value} onClick={() => onStatusChange(f.value)} className={chipClassName(status === f.value)}>

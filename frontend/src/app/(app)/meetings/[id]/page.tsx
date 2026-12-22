@@ -3,12 +3,14 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useWorkspace } from "@/components/layout/WorkspaceProvider";
 import DeleteMeetingModal from "@/components/meetings/DeleteMeetingModal";
 import EditMeetingModal from "@/components/meetings/EditMeetingModal";
 import ExtractionStatus from "@/components/meetings/ExtractionStatus";
 import LiveTranscript from "@/components/meetings/LiveTranscript";
 import MeetingResults from "@/components/meetings/MeetingResults";
 import Recorder from "@/components/meetings/Recorder";
+import ManagerOnlyNote from "@/components/ui/ManagerOnlyNote";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { ApiError, getMeeting, getTranscript } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
@@ -45,7 +47,9 @@ function MeetingDetails() {
     // ?edit=participants (link of the review page: an assignee has no email) opens the edit form
     const searchParams = useSearchParams();
     const openEdit = searchParams.get("edit") === "participants";
-    const [modal, setModal] = useState<"edit" | "delete" | null>(openEdit ? "edit" : null);
+    // Edit, delete, record and extraction belong to the project manager
+    const { isManager } = useWorkspace();
+    const [modal, setModal] = useState<"edit" | "delete" | null>(openEdit && isManager ? "edit" : null);
 
     // The query is only read once: a reload does not reopen the form
     useEffect(() => {
@@ -192,14 +196,16 @@ function MeetingDetails() {
                     )}
                 </div>
 
-                <div className="flex shrink-0 gap-3">
-                    <button type="button" onClick={() => setModal("edit")} className="btn-outline">
-                        Edit
-                    </button>
-                    <button type="button" onClick={() => setModal("delete")} className="btn-danger-outline">
-                        Delete
-                    </button>
-                </div>
+                {isManager && (
+                    <div className="flex shrink-0 gap-3">
+                        <button type="button" onClick={() => setModal("edit")} className="btn-outline">
+                            Edit
+                        </button>
+                        <button type="button" onClick={() => setModal("delete")} className="btn-danger-outline">
+                            Delete
+                        </button>
+                    </div>
+                )}
             </div>
 
             <p role="status" className={saved ? "rounded-btn bg-status-done-bg px-4 py-2.5 text-sm font-medium text-status-done-text" : "sr-only"}>
@@ -212,7 +218,14 @@ function MeetingDetails() {
                 </p>
             )}
 
-            {recordable && (
+            {recordable && !isManager && (
+                <div className="card flex flex-col items-center gap-2 px-5 py-8 text-center">
+                    <p className="text-[15px] text-muted">This meeting has not been recorded yet.</p>
+                    <ManagerOnlyNote />
+                </div>
+            )}
+
+            {recordable && isManager && (
                 <>
                     {meeting.status === "error" && !notice && (
                         <p className="text-[15px] text-muted">The previous recording failed before anything was transcribed. You can record again.</p>

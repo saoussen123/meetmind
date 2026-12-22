@@ -43,7 +43,7 @@
   --color-surface: #FFFFFF;
   --color-login-bg: #F4F4F4;
 
-  /* --- Statuts des réunions (bg / text / dot) --- */
+  /* --- Meeting statuses (bg / text / dot) --- */
   --color-status-imported-bg: #EEECF1;
   --color-status-imported-text: #4A4552;
   --color-status-imported-dot: #8A8492;
@@ -70,7 +70,7 @@
   --radius-badge: 4px;
 }
 
-/* Polices chargées par next/font dans layout.tsx */
+/* Fonts loaded by next/font in layout.tsx */
 @theme inline {
   --font-sans: var(--font-figtree), sans-serif;
   --font-mono: var(--font-jetbrains), monospace;
@@ -119,6 +119,12 @@
 
   .input {
     @apply h-[46px] w-full rounded-btn border border-line-strong bg-surface px-3.5 text-[15px] text-ink placeholder:text-muted focus:border-accent focus:ring-[3px] focus:ring-accent-soft focus:outline-none;
+  }
+
+  /* A value shown in a field that cannot be edited (email, invite link…): grey, muted, no focus ring.
+     Use it through <ReadOnlyInput>, which adds the lock icon (hence the right padding). */
+  .input-readonly {
+    @apply h-[46px] w-full cursor-default rounded-btn border border-line bg-subtle pr-10 pl-3.5 text-[15px] text-muted focus:border-line focus:ring-0 focus:outline-none;
   }
 
   .card {

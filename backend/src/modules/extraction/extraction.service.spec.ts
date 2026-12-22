@@ -18,6 +18,7 @@ import { TranscriptsService } from '../meetings/transcripts.service';
 import { Task } from '../tasks/task.entity';
 import { TaskNotificationsService } from '../mail/task-notifications.service';
 import { TrelloService } from '../trello/trello.service';
+import { WorkspacesService } from '../workspaces/workspaces.service';
 import { Decision } from './decision.entity';
 import { EXTRACTION_ERRORS, ExtractionService } from './extraction.service';
 
@@ -25,6 +26,7 @@ describe('ExtractionService', () => {
   let service: ExtractionService;
 
   const ME = 'user-me';
+  const WS = 'workspace-a';
   const MEETING_ID = '7f8c2a1e-1b2c-4d5e-8f90-123456789abc';
   const T0 = '11111111-1111-4111-8111-111111111111';
   const T1 = '22222222-2222-4222-8222-222222222222';
@@ -42,6 +44,7 @@ describe('ExtractionService', () => {
       createdAt: new Date('2026-12-07T08:00:00Z'),
       summary: null,
       errorMessage: null,
+      workspaceId: WS,
       createdById: ME,
       ...overrides,
     }) as Meeting;
@@ -74,6 +77,7 @@ describe('ExtractionService', () => {
   const aiClient = { extract: jest.fn(), resume: jest.fn() };
   const trelloService = { sendApprovedTasks: jest.fn() };
   const notifications = { prepare: jest.fn(), notifyMeeting: jest.fn() };
+  const workspaces = { directory: jest.fn() };
   const queued = { status: 'queued', recipients: 1, missingEmail: [] };
   const meetingsRepository = { update: jest.fn(), findOneByOrFail: jest.fn() };
   const decisionsRepository = { find: jest.fn() };
@@ -94,6 +98,7 @@ describe('ExtractionService', () => {
     tasksRepository.find.mockResolvedValue([]);
     notifications.prepare.mockResolvedValue(queued);
     notifications.notifyMeeting.mockResolvedValue({ sent: 1, failed: 0 });
+    workspaces.directory.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -103,6 +108,7 @@ describe('ExtractionService', () => {
         { provide: AiClientService, useValue: aiClient },
         { provide: TrelloService, useValue: trelloService },
         { provide: TaskNotificationsService, useValue: notifications },
+        { provide: WorkspacesService, useValue: workspaces },
         { provide: getRepositoryToken(Meeting), useValue: meetingsRepository },
         {
           provide: getRepositoryToken(Decision),
@@ -188,6 +194,8 @@ describe('ExtractionService', () => {
       expect(manager.insert).toHaveBeenCalledWith(Task, [
         expect.objectContaining({
           position: 0,
+          // Always the meeting's workspace
+          workspaceId: WS,
           title: 'Envoyer les maquettes',
           status: 'proposed',
         }),
@@ -257,11 +265,11 @@ describe('ExtractionService', () => {
   });
 
   describe('requestExtraction (POST /meetings/:id/extract)', () => {
-    it("refuses someone else's meeting (404)", async () => {
+    it("refuses another workspace's meeting (404)", async () => {
       meetingsService.findOne.mockRejectedValue(new NotFoundException());
 
       await expect(
-        service.requestExtraction('other', MEETING_ID),
+        service.requestExtraction('workspace-b', MEETING_ID),
       ).rejects.toThrow(NotFoundException);
       expect(aiClient.extract).not.toHaveBeenCalled();
     });
@@ -271,7 +279,7 @@ describe('ExtractionService', () => {
       async (status) => {
         meetingsService.findOne.mockResolvedValue(meeting({ status }));
 
-        await expect(service.requestExtraction(ME, MEETING_ID)).rejects.toThrow(
+        await expect(service.requestExtraction(WS, MEETING_ID)).rejects.toThrow(
           ConflictException,
         );
       },
@@ -281,7 +289,7 @@ describe('ExtractionService', () => {
       meetingsService.findOne.mockResolvedValue(meeting({ status: 'error' }));
       transcriptsService.findForMeeting.mockResolvedValue([]);
 
-      await expect(service.requestExtraction(ME, MEETING_ID)).rejects.toThrow(
+      await expect(service.requestExtraction(WS, MEETING_ID)).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -297,7 +305,7 @@ describe('ExtractionService', () => {
         tasks: [],
       });
 
-      const result = await service.requestExtraction(ME, MEETING_ID);
+      const result = await service.requestExtraction(WS, MEETING_ID);
 
       expect(result.status).toBe('processing');
       expect(meetingsRepository.update).toHaveBeenCalledWith(MEETING_ID, {
@@ -319,11 +327,11 @@ describe('ExtractionService', () => {
       tasksRepository.find.mockResolvedValue(proposed);
     });
 
-    it("refuses someone else's meeting (404)", async () => {
+    it("refuses another workspace's meeting (404)", async () => {
       meetingsService.findOne.mockRejectedValue(new NotFoundException());
 
       await expect(
-        service.review('other', MEETING_ID, { tasks: [] }),
+        service.review('workspace-b', ME, MEETING_ID, { tasks: [] }),
       ).rejects.toThrow(NotFoundException);
       expect(aiClient.resume).not.toHaveBeenCalled();
     });
@@ -334,7 +342,7 @@ describe('ExtractionService', () => {
         meetingsService.findOne.mockResolvedValue(meeting({ status }));
 
         await expect(
-          service.review(ME, MEETING_ID, { tasks: [] }),
+          service.review(WS, ME, MEETING_ID, { tasks: [] }),
         ).rejects.toThrow(ConflictException);
         expect(aiClient.resume).not.toHaveBeenCalled();
       },
@@ -342,7 +350,7 @@ describe('ExtractionService', () => {
 
     it('refuses a review where a proposed task has no action (400)', async () => {
       await expect(
-        service.review(ME, MEETING_ID, {
+        service.review(WS, ME, MEETING_ID, {
           tasks: [
             { id: T0, action: 'approve' },
             { id: T1, action: 'reject' },
@@ -358,7 +366,7 @@ describe('ExtractionService', () => {
 
     it('refuses an unknown or a duplicated task (400)', async () => {
       await expect(
-        service.review(ME, MEETING_ID, {
+        service.review(WS, ME, MEETING_ID, {
           tasks: [
             { id: T0, action: 'approve' },
             { id: T1, action: 'approve' },
@@ -367,7 +375,7 @@ describe('ExtractionService', () => {
         }),
       ).rejects.toThrow(BadRequestException);
       await expect(
-        service.review(ME, MEETING_ID, {
+        service.review(WS, ME, MEETING_ID, {
           tasks: [
             { id: T0, action: 'approve' },
             { id: T0, action: 'reject' },
@@ -389,7 +397,7 @@ describe('ExtractionService', () => {
         rejected: [2],
       });
 
-      await service.review(ME, MEETING_ID, {
+      await service.review(WS, ME, MEETING_ID, {
         tasks: [
           { id: T2, action: 'reject', title: 'ignored without edit' },
           { id: T0, action: 'approve' },
@@ -427,6 +435,53 @@ describe('ExtractionService', () => {
       });
     });
 
+    it('links each approved assignee to the matching workspace member', async () => {
+      workspaces.directory.mockResolvedValue([
+        {
+          userId: 'user-adam',
+          name: 'Adam Ben Ali',
+          email: 'adam@example.com',
+        },
+        {
+          userId: 'user-feriel',
+          name: 'Férièl Aouida',
+          email: 'feriel@example.com',
+        },
+      ]);
+      aiClient.resume.mockResolvedValue({
+        summary: 'S',
+        decisions: [],
+        approved: [
+          // First name only, accents and case ignored
+          { ...aiTask('Task 0'), assigneeName: 'feriel', index: 0 },
+          // By email
+          { ...aiTask('Task 1'), assigneeEmail: 'ADAM@example.com', index: 1 },
+          // Not a member
+          { ...aiTask('Task 2'), assigneeName: 'Nobody', index: 2 },
+        ],
+        rejected: [],
+      });
+
+      await service.review(WS, ME, MEETING_ID, {
+        tasks: [
+          { id: T0, action: 'approve' },
+          { id: T1, action: 'approve' },
+          { id: T2, action: 'approve' },
+        ],
+      });
+
+      expect(workspaces.directory).toHaveBeenCalledWith(WS);
+      const assigneeOf = (id: string) =>
+        (
+          manager.update.mock.calls.find(
+            ([entity, target]) => entity === Task && target === id,
+          ) as [unknown, unknown, { assigneeUserId: string | null }]
+        )[2].assigneeUserId;
+      expect(assigneeOf(T0)).toBe('user-feriel');
+      expect(assigneeOf(T1)).toBe('user-adam');
+      expect(assigneeOf(T2)).toBeNull();
+    });
+
     it('sends the approved tasks to Trello after the save and returns the result', async () => {
       aiClient.resume.mockResolvedValue({
         summary: 'S',
@@ -450,7 +505,7 @@ describe('ExtractionService', () => {
         return Promise.resolve(sent);
       });
 
-      const result = await service.review(ME, MEETING_ID, {
+      const result = await service.review(WS, ME, MEETING_ID, {
         tasks: [
           { id: T0, action: 'approve' },
           { id: T1, action: 'reject' },
@@ -462,6 +517,7 @@ describe('ExtractionService', () => {
       // The choice is passed on as is: only for this meeting
       expect(trelloService.sendApprovedTasks).toHaveBeenCalledWith(
         MEETING_ID,
+        WS,
         ME,
         { trelloTarget: undefined, newBoardName: 'Weekly sync – Dec 21' },
       );
@@ -490,7 +546,7 @@ describe('ExtractionService', () => {
         rejected: [],
       });
 
-      await service.review(ME, MEETING_ID, {
+      await service.review(WS, ME, MEETING_ID, {
         tasks: [
           { id: T0, action: 'approve' },
           { id: T1, action: 'approve' },
@@ -520,7 +576,7 @@ describe('ExtractionService', () => {
       // The emails never finish: the review answers anyway
       notifications.notifyMeeting.mockReturnValue(new Promise(() => {}));
 
-      const result = await service.review(ME, MEETING_ID, {
+      const result = await service.review(WS, ME, MEETING_ID, {
         tasks: [
           { id: T0, action: 'approve' },
           { id: T1, action: 'reject' },
@@ -529,7 +585,11 @@ describe('ExtractionService', () => {
       });
 
       expect(result.notifications).toEqual(queued);
-      expect(notifications.notifyMeeting).toHaveBeenCalledWith(MEETING_ID, ME);
+      expect(notifications.notifyMeeting).toHaveBeenCalledWith(
+        MEETING_ID,
+        WS,
+        ME,
+      );
       expect(
         trelloService.sendApprovedTasks.mock.invocationCallOrder[0],
       ).toBeLessThan(notifications.notifyMeeting.mock.invocationCallOrder[0]);
@@ -546,7 +606,7 @@ describe('ExtractionService', () => {
       notifications.notifyMeeting.mockRejectedValue(new Error('SMTP down'));
 
       await expect(
-        service.review(ME, MEETING_ID, {
+        service.review(WS, ME, MEETING_ID, {
           tasks: [
             { id: T0, action: 'approve' },
             { id: T1, action: 'reject' },
@@ -563,7 +623,7 @@ describe('ExtractionService', () => {
       aiClient.resume.mockRejectedValue(new AiServiceUnavailableError('down'));
 
       await expect(
-        service.review(ME, MEETING_ID, {
+        service.review(WS, ME, MEETING_ID, {
           tasks: [
             { id: T0, action: 'approve' },
             { id: T1, action: 'approve' },
@@ -579,7 +639,7 @@ describe('ExtractionService', () => {
       aiClient.resume.mockRejectedValue(new AiServiceUnavailableError('down'));
 
       await expect(
-        service.review(ME, MEETING_ID, {
+        service.review(WS, ME, MEETING_ID, {
           tasks: [
             { id: T0, action: 'approve' },
             { id: T1, action: 'approve' },
@@ -596,7 +656,7 @@ describe('ExtractionService', () => {
       );
 
       await expect(
-        service.review(ME, MEETING_ID, {
+        service.review(WS, ME, MEETING_ID, {
           tasks: [
             { id: T0, action: 'approve' },
             { id: T1, action: 'approve' },

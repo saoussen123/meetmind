@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useWorkspace } from "@/components/layout/WorkspaceProvider";
 import MeetingActionsMenu from "@/components/meetings/MeetingActionsMenu";
 import StatusBadge, { type MeetingStatus } from "@/components/ui/StatusBadge";
-import { formatNumericDate, formatShortDate } from "@/lib/dates";
+import { formatFullDate, formatShortDate } from "@/lib/dates";
 import type { Meeting } from "@/types";
 
 export type MeetingsFilter = "all" | Extract<MeetingStatus, "processing" | "to_review" | "done">;
@@ -33,6 +34,8 @@ const muted = <span className="text-muted">—</span>;
 export default function MeetingsTable({ meetings: source, variant = "full", initialFilter = "all", onEdit, onDelete }: MeetingsTableProps) {
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState<MeetingsFilter>(initialFilter);
+    // Review, edit and delete belong to the project manager: the others only open the meeting
+    const { isManager } = useWorkspace();
 
     if (variant === "compact") {
         return <CompactTable meetings={source} />;
@@ -128,14 +131,14 @@ export default function MeetingsTable({ meetings: source, variant = "full", init
                                         <div className="text-[15px] font-bold text-ink">{m.title}</div>
                                         <div className="font-mono text-xs text-muted">{m.code}</div>
                                     </td>
-                                    <td className="px-5 py-4 font-mono text-[13px] text-ink">{formatNumericDate(m.startedAt)}</td>
+                                    <td className="px-5 py-4 font-mono text-[13px] whitespace-nowrap text-ink">{formatFullDate(m.startedAt)}</td>
                                     <td className="px-5 py-4 font-mono text-[13px] text-ink">{m.duration ?? muted}</td>
                                     <td className="px-5 py-4">
                                         <StatusBadge status={m.status} />
                                     </td>
                                     <td className="px-5 py-4 text-[15px] text-ink">{m.tasksLabel ?? muted}</td>
                                     <td className="px-5 py-4 text-right">
-                                        {onEdit && onDelete ? (
+                                        {onEdit && onDelete && isManager ? (
                                             <MeetingActionsMenu
                                                 title={m.title}
                                                 openHref={m.action === "review" ? `/meetings/${m.id}/review` : `/meetings/${m.id}`}
@@ -145,10 +148,10 @@ export default function MeetingsTable({ meetings: source, variant = "full", init
                                             />
                                         ) : (
                                             <Link
-                                                href={m.action === "review" ? `/meetings/${m.id}/review` : `/meetings/${m.id}`}
+                                                href={m.action === "review" && isManager ? `/meetings/${m.id}/review` : `/meetings/${m.id}`}
                                                 className="text-[15px] font-bold whitespace-nowrap text-ink no-underline hover:text-ink"
                                             >
-                                                {m.action === "review" ? "Review →" : "Open →"}
+                                                {m.action === "review" && isManager ? "Review →" : "Open →"}
                                             </Link>
                                         )}
                                     </td>

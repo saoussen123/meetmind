@@ -25,7 +25,7 @@ export function monthStarts(now: Date): { thisMonth: Date; lastMonth: Date } {
   };
 }
 
-// Only the current user's meetings, like MeetingsService
+// Only the active workspace's meetings, like MeetingsService
 @Injectable()
 export class DashboardService {
   constructor(
@@ -35,9 +35,12 @@ export class DashboardService {
     private readonly tasksRepository: Repository<Task>,
   ) {}
 
-  async summary(userId: string, now = new Date()): Promise<DashboardSummary> {
+  async summary(
+    workspaceId: string,
+    now = new Date(),
+  ): Promise<DashboardSummary> {
     const { thisMonth, lastMonth } = monthStarts(now);
-    const mine = { createdById: userId };
+    const mine = { workspaceId };
 
     const [
       meetingsThisMonth,
@@ -70,7 +73,7 @@ export class DashboardService {
         take: DASHBOARD_LIST_LIMIT,
       }),
       this.tasksRepository.count({
-        where: { status: 'proposed', meeting: { createdById: userId } },
+        where: { status: 'proposed', workspaceId },
       }),
     ]);
 
