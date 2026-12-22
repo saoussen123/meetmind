@@ -22,7 +22,7 @@ const features: Feature[] = [
         ),
     },
     {
-        title: "Human validation",
+        title: "Human review",
         text: "Nothing reaches Trello without your approval.",
         points: ["Edit every task", "Approve or reject", "Decisions kept in history"],
         iconClassName: "bg-status-done-bg text-status-done-text",

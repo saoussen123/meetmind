@@ -14,7 +14,7 @@ type TrelloSettingsProps = {
 type LoadState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; trello: TrelloStatus };
 
 // The lists of a board created by MeetMind (backend TRELLO_DEFAULT_LISTS)
-export const NEW_BOARD_LISTS = ["Backlog", "To Do", "In Progress", "In Review", "Done"] as const;
+const NEW_BOARD_LISTS = ["Backlog", "To Do", "In Progress", "In Review", "Done"] as const;
 export const BOARD_NAME_MAX_LENGTH = 100;
 
 function messageOf(error: unknown): string {

@@ -12,6 +12,7 @@ import { RecordingModule } from './modules/recording/recording.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { ExtractionModule } from './modules/extraction/extraction.module';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { WorkspacesModule } from './modules/workspaces/workspaces.module';
     DashboardModule,
     ExtractionModule,
     WorkspacesModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

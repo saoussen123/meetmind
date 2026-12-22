@@ -15,7 +15,8 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MeetMind",
+  // Pages set their own title: "Meetings" becomes "Meetings · MeetMind" in the browser tab
+  title: { default: "MeetMind", template: "%s · MeetMind" },
   description: "Turn your meetings into tracked tasks",
 };
 

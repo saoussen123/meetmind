@@ -313,3 +313,15 @@ export type UserProfile = User & {
     jobTitle: string | null;
     googleSignIn: boolean; // the email is managed by Google
 };
+
+// GET /notifications: the bell of the top bar (active workspace, 10 latest)
+export type AppNotification = {
+    id: string;
+    type: "meeting_ready" | "task_assigned" | "workspace_joined";
+    title: string;
+    link: string | null; // e.g. /meetings/<id>/review
+    read: boolean;
+    createdAt: string;
+};
+
+export type NotificationFeed = { unreadCount: number; items: AppNotification[] };

@@ -5,7 +5,6 @@ import { randomBytes } from 'crypto';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { parseEnv } from 'util';
-import { Client } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource, MigrationInterface } from 'typeorm';
@@ -21,6 +20,7 @@ import { AddTrello1797915608577 } from '../../database/migrations/1797915608577-
 import { AddTrelloBoards1797918792126 } from '../../database/migrations/1797918792126-AddTrelloBoards';
 import { EmailNotifications1797923866416 } from '../../database/migrations/1797923866416-EmailNotifications';
 import { WorkspacesRoles1798000000000 } from '../../database/migrations/1798000000000-WorkspacesRoles';
+import { Notifications1798100000000 } from '../../database/migrations/1798100000000-Notifications';
 
 /*
  * Against a real PostgreSQL (the server of backend/.env), in a throwaway database created and dropped here:
@@ -94,31 +94,25 @@ jest.setTimeout(30_000);
 
 describeDb('Workspaces (PostgreSQL integration)', () => {
   const database = `meetmind_test_${randomBytes(6).toString('hex')}`;
-  const admin = () =>
-    new Client({
-      host: connection.host,
-      port: connection.port,
-      user: connection.username,
-      password: connection.password,
-      database: 'postgres',
-    });
+  // CREATE / DROP DATABASE run on the "postgres" maintenance database
+  const onAdminDatabase = async (sql: string) => {
+    const admin = new DataSource({ ...connection, database: 'postgres' });
+    await admin.initialize();
+    try {
+      await admin.query(sql);
+    } finally {
+      await admin.destroy();
+    }
+  };
 
   const dataSource = (migrations: (new () => MigrationInterface)[]) =>
     new DataSource({ ...connection, database, migrations });
 
-  beforeAll(async () => {
-    const client = admin();
-    await client.connect();
-    await client.query(`CREATE DATABASE "${database}"`);
-    await client.end();
-  });
+  beforeAll(() => onAdminDatabase(`CREATE DATABASE "${database}"`));
 
-  afterAll(async () => {
-    const client = admin();
-    await client.connect();
-    await client.query(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
-    await client.end();
-  });
+  afterAll(() =>
+    onAdminDatabase(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`),
+  );
 
   // ===== Migration =====
 
@@ -335,12 +329,26 @@ describeDb('Workspaces (PostgreSQL integration)', () => {
     }
 
     beforeAll(async () => {
+      // The migrations after WorkspacesRoles (applied by the block above)
+      const latest = dataSource([
+        ...BEFORE,
+        WorkspacesRoles1798000000000,
+        Notifications1798100000000,
+      ]);
+      await latest.initialize();
+      await latest.runMigrations();
+      await latest.destroy();
+
       process.env.DB_NAME = database;
       process.env.DB_MIGRATIONS_RUN = 'false';
       process.env.DB_SYNCHRONIZE = 'false';
       process.env.SMTP_HOST = ''; // never send real emails from the tests
       process.env.FRONTEND_URL = 'http://localhost:3000';
-      const { AppModule } = await import('../../app.module');
+      // Loaded only now: the configuration reads the environment set just above
+      const { AppModule } =
+        jest.requireActual<typeof import('../../app.module')>(
+          '../../app.module',
+        );
       const moduleRef = await Test.createTestingModule({
         imports: [AppModule],
       }).compile();
@@ -397,6 +405,44 @@ describeDb('Workspaces (PostgreSQL integration)', () => {
         );
         const after = await http().get(`/invites/${token}`).expect(200);
         expect(after.body.status).toBe('used');
+
+        // The new member's bell, in the joined workspace only
+        const bell = await as(
+          'member',
+          'get',
+          '/notifications',
+          sessions.boss.workspaceId,
+        ).expect(200);
+        expect(bell.body).toMatchObject({
+          unreadCount: 1,
+          items: [
+            {
+              type: 'workspace_joined',
+              title: "You were added to Boss's workspace",
+              link: '/dashboard',
+              read: false,
+            },
+          ],
+        });
+        const ownWorkspace = await as('member', 'get', '/notifications').expect(
+          200,
+        );
+        expect(ownWorkspace.body).toEqual({ unreadCount: 0, items: [] });
+
+        await as(
+          'member',
+          'post',
+          '/notifications/read-all',
+          sessions.boss.workspaceId,
+        ).expect(204);
+        const read = await as(
+          'member',
+          'get',
+          '/notifications',
+          sessions.boss.workspaceId,
+        ).expect(200);
+        expect(read.body.unreadCount).toBe(0);
+        expect(read.body.items[0].read).toBe(true);
       });
 
       it('accepting twice is idempotent', async () => {

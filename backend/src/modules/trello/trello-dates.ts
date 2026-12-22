@@ -26,7 +26,7 @@ function zoneOffset(instant: number, timeZone: string): number {
 }
 
 // A wall-clock time in a time zone → the UTC instant (handles DST: the offset is re-read at the result)
-export function zonedTimeToUtc(
+function zonedTimeToUtc(
   date: string, // YYYY-MM-DD
   time: string, // HH:mm or HH:mm:ss
   timeZone: string,

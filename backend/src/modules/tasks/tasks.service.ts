@@ -115,7 +115,7 @@ export function toView(task: Task): TaskView {
 // Who changes a task, and their role in its workspace
 export type TaskActor = { userId: string; role: WorkspaceRole };
 
-export const OWN_TASKS_ONLY =
+const OWN_TASKS_ONLY =
   'You can only change the status of the tasks assigned to you.';
 
 // The approved tasks (todo, in_progress, done) of the active workspace's meetings.
@@ -211,7 +211,7 @@ export class TasksService {
       throw new NotFoundException('Task not found');
     }
     if (actor.role === 'viewer') {
-      throw new ForbiddenException('Observers cannot change tasks.');
+      throw new ForbiddenException('Viewers cannot change tasks.');
     }
     if (actor.role === 'member') {
       const onlyStatus = Object.entries(dto).every(

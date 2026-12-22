@@ -8,7 +8,7 @@ export function localDay(date: Date): string {
 }
 
 // "YYYY-MM-DD" of an instant in a time zone (en-CA formats as YYYY-MM-DD)
-export function zonedDay(date: Date, timeZone = DEFAULT_TIMEZONE): string {
+function zonedDay(date: Date, timeZone = DEFAULT_TIMEZONE): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',

@@ -4,10 +4,10 @@ import DueDate from "@/components/tasks/DueDate";
 
 import type { ApiTask } from "@/types";
 
-export const UPCOMING_DEADLINES_LIMIT = 3;
+const UPCOMING_DEADLINES_LIMIT = 3;
 
 // The next tasks to finish, by due date (overdue ones first): not done, with a date
-export function upcomingDeadlines(tasks: ApiTask[]): ApiTask[] {
+function upcomingDeadlines(tasks: ApiTask[]): ApiTask[] {
     return tasks.filter((t) => t.status !== "done" && t.dueDate !== null).slice(0, UPCOMING_DEADLINES_LIMIT);
 }
 

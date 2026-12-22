@@ -21,8 +21,7 @@ import {
   toParticipant,
 } from '../participants';
 
-export const MAX_PARTICIPANTS = 50;
-export const MAX_PARTICIPANT_LENGTH = PARTICIPANT_NAME_MAX_LENGTH;
+const MAX_PARTICIPANTS = 50;
 
 export const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -51,7 +50,7 @@ export class ParticipantDto {
 // Accepts { name, email? } objects and, as before, plain strings (a name or an email):
 // trims them, drops the empty ones and the duplicates (order kept).
 // An entry that is neither, or anything that is not an array, is left as is so the validators reject it.
-export const cleanParticipants = ({ value }: { value: unknown }) => {
+const cleanParticipants = ({ value }: { value: unknown }) => {
   if (!Array.isArray(value)) return value;
   const seen = new Set<string>();
   const cleaned: unknown[] = [];

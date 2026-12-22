@@ -98,7 +98,7 @@ export type TrelloRecent = {
 };
 
 // Trello answered with an error status (401: the token was revoked or is invalid)
-export class TrelloApiError extends Error {
+class TrelloApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
