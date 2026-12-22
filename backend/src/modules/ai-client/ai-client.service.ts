@@ -16,6 +16,8 @@ export type TranscriptionParams = {
   meetingId: string;
   language: string;
   sampleRate: number;
+  // Names to spell right (Speechmatics additional_vocab, built by the ai-service)
+  vocabulary: string[];
 };
 
 export type TranscriptionHandlers = {
@@ -62,6 +64,8 @@ export type ExtractionParams = {
   meetingId: string;
   language: string;
   meetingDate: string | null; // YYYY-MM-DD: relative dates ("Friday") are resolved from it
+  meetingStartedAt: string; // ISO instant of the recording: the AI's "today"
+  timezone: string; // IANA zone the reference day is read in
   participants: string[];
   transcript: { speaker: string | null; text: string; startTime: number }[];
 };

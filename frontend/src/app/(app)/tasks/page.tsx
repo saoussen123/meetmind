@@ -9,7 +9,7 @@ import EditTaskModal from "@/components/tasks/EditTaskModal";
 import TaskDetailsModal from "@/components/tasks/TaskDetailsModal";
 import TasksTable, { type TaskActions } from "@/components/tasks/TasksTable";
 import TasksToolbar from "@/components/tasks/TasksToolbar";
-import { ApiError, getTasks, getTasksSummary, updateTask } from "@/lib/api";
+import { ApiError, getTasks, getTasksSummary, sendTaskToTrello, updateTask } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { formatNumericDate, plural } from "@/lib/dates";
 import { groupByMeeting, groupByMember, isOverdue, parseTasksView, type TasksView } from "@/lib/tasks";
@@ -59,6 +59,7 @@ function TasksContent() {
     const [editing, setEditing] = useState<ApiTask | null>(null);
     // "Task marked as done." or an error, hidden after a few seconds
     const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+    const [sendingTrelloId, setSendingTrelloId] = useState<string | null>(null);
 
     function handleUnauthorized() {
         clearSession();
@@ -121,7 +122,31 @@ function TasksContent() {
         }
     }
 
+    // POST /trello/tasks/:id/send: the row comes back with its card, or with the new error
+    async function retryTrello(task: ApiTask) {
+        setSendingTrelloId(task.id);
+        try {
+            const saved = await sendTaskToTrello(task.id);
+            applySaved(saved);
+            setMessage(
+                saved.trelloCardUrl
+                    ? { text: `“${task.title}” sent to Trello.`, error: false }
+                    : { text: saved.trelloError ?? "The task could not be sent to Trello.", error: true },
+            );
+        } catch (error) {
+            if (error instanceof ApiError && error.status === 401) {
+                handleUnauthorized();
+                return;
+            }
+            setMessage({ text: error instanceof ApiError ? error.message : "Something went wrong. Please try again.", error: true });
+        } finally {
+            setSendingTrelloId(null);
+        }
+    }
+
     const actions: TaskActions = {
+        onRetryTrello: (task) => void retryTrello(task),
+        sendingTrelloId,
         onOpen: setSelected,
         onEdit: (task) => {
             setSelected(null);

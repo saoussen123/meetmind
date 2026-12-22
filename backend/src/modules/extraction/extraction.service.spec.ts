@@ -16,6 +16,7 @@ import { Meeting } from '../meetings/meeting.entity';
 import { MeetingsService } from '../meetings/meetings.service';
 import { TranscriptsService } from '../meetings/transcripts.service';
 import { Task } from '../tasks/task.entity';
+import { TrelloService } from '../trello/trello.service';
 import { Decision } from './decision.entity';
 import { EXTRACTION_ERRORS, ExtractionService } from './extraction.service';
 
@@ -70,6 +71,7 @@ describe('ExtractionService', () => {
   const meetingsService = { findOne: jest.fn() };
   const transcriptsService = { findForMeeting: jest.fn() };
   const aiClient = { extract: jest.fn(), resume: jest.fn() };
+  const trelloService = { sendApprovedTasks: jest.fn() };
   const meetingsRepository = { update: jest.fn(), findOneByOrFail: jest.fn() };
   const decisionsRepository = { find: jest.fn() };
   const tasksRepository = { find: jest.fn() };
@@ -94,6 +96,7 @@ describe('ExtractionService', () => {
         { provide: MeetingsService, useValue: meetingsService },
         { provide: TranscriptsService, useValue: transcriptsService },
         { provide: AiClientService, useValue: aiClient },
+        { provide: TrelloService, useValue: trelloService },
         { provide: getRepositoryToken(Meeting), useValue: meetingsRepository },
         {
           provide: getRepositoryToken(Decision),
@@ -125,11 +128,36 @@ describe('ExtractionService', () => {
         meetingId: MEETING_ID,
         language: 'fr',
         meetingDate: '2026-12-07',
+        meetingStartedAt: '2026-12-07T09:00:00.000Z',
+        timezone: 'Africa/Tunis',
         participants: ['Adam'],
         transcript: [
           { speaker: 'S1', text: 'Adam, envoie les maquettes.', startTime: 0 },
         ],
       });
+    });
+
+    it('saves a due date before the meeting (wrong year) as null, keeps a plausible one', async () => {
+      aiClient.extract.mockResolvedValue({
+        summary: 'S',
+        decisions: [],
+        tasks: [
+          { ...aiTask('Wrong year'), dueDate: '2016-12-11' },
+          { ...aiTask('Next Friday'), dueDate: '2026-12-11' },
+          { ...aiTask('Too far'), dueDate: '2028-01-01' },
+        ],
+      });
+
+      await service.run(MEETING_ID);
+
+      expect(manager.insert).toHaveBeenCalledWith(Task, [
+        expect.objectContaining({ title: 'Wrong year', dueDate: null }),
+        expect.objectContaining({
+          title: 'Next Friday',
+          dueDate: '2026-12-11',
+        }),
+        expect.objectContaining({ title: 'Too far', dueDate: null }),
+      ]);
     });
 
     it('saves the summary, the decisions and the proposed tasks, then → to_review', async () => {
@@ -391,6 +419,62 @@ describe('ExtractionService', () => {
       expect(manager.update).toHaveBeenCalledWith(Meeting, MEETING_ID, {
         status: 'done',
       });
+    });
+
+    it('sends the approved tasks to Trello after the save and returns the result', async () => {
+      aiClient.resume.mockResolvedValue({
+        summary: 'S',
+        decisions: [],
+        approved: [{ ...aiTask('Task 0'), index: 0 }],
+        rejected: [1, 2],
+      });
+      const sent = {
+        connected: true,
+        status: 'sent',
+        sentCount: 1,
+        failedCount: 0,
+        boardName: 'Weekly sync – Dec 21',
+        boardUrl: 'https://trello.com/b/abc',
+        listName: 'To Do',
+        error: null,
+      };
+      trelloService.sendApprovedTasks.mockImplementation(() => {
+        // The review is already saved when Trello is called
+        expect(dataSource.transaction).toHaveBeenCalled();
+        return Promise.resolve(sent);
+      });
+
+      const result = await service.review(ME, MEETING_ID, {
+        tasks: [
+          { id: T0, action: 'approve' },
+          { id: T1, action: 'reject' },
+          { id: T2, action: 'reject' },
+        ],
+        newBoardName: 'Weekly sync – Dec 21',
+      });
+
+      // The choice is passed on as is: only for this meeting
+      expect(trelloService.sendApprovedTasks).toHaveBeenCalledWith(
+        MEETING_ID,
+        ME,
+        { trelloTarget: undefined, newBoardName: 'Weekly sync – Dec 21' },
+      );
+      expect(result.trello).toEqual(sent);
+    });
+
+    it('does not call Trello when the review fails', async () => {
+      aiClient.resume.mockRejectedValue(new AiServiceUnavailableError('down'));
+
+      await expect(
+        service.review(ME, MEETING_ID, {
+          tasks: [
+            { id: T0, action: 'approve' },
+            { id: T1, action: 'approve' },
+            { id: T2, action: 'approve' },
+          ],
+        }),
+      ).rejects.toThrow(ServiceUnavailableException);
+      expect(trelloService.sendApprovedTasks).not.toHaveBeenCalled();
     });
 
     it('changes nothing when the ai-service cannot resume (503)', async () => {

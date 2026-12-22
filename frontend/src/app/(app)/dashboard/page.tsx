@@ -9,13 +9,14 @@ import TrelloActivity from "@/components/dashboard/TrelloActivity";
 import UpcomingDeadlines from "@/components/dashboard/UpcomingDeadlines";
 import { useCurrentUser } from "@/components/layout/AuthGuard";
 import StatCard from "@/components/meetings/StatCard";
-import { ApiError, getDashboardSummary, getTasks, getTasksSummary } from "@/lib/api";
+import { ApiError, getDashboardSummary, getTasks, getTasksSummary, getTrelloRecent } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { greeting, plural } from "@/lib/dates";
 import { toMeetingRow } from "@/lib/meetings";
-import type { ApiTask, DashboardSummary, TasksSummary } from "@/types";
+import type { ApiTask, DashboardSummary, TasksSummary, TrelloRecent } from "@/types";
 
-type DashboardData = { summary: DashboardSummary; tasksSummary: TasksSummary; tasks: ApiTask[] };
+// trello: null when GET /trello/recent failed (the rest of the dashboard still shows)
+type DashboardData = { summary: DashboardSummary; tasksSummary: TasksSummary; tasks: ApiTask[]; trello: TrelloRecent | null };
 
 type LoadState = { status: "loading" } | { status: "error"; message: string } | ({ status: "ready" } & DashboardData);
 
@@ -58,9 +59,14 @@ export default function DashboardPage() {
     useEffect(() => {
         let cancelled = false;
 
-        Promise.all([getDashboardSummary(), getTasksSummary(), getTasks()])
-            .then(([summary, tasksSummary, tasks]) => {
-                if (!cancelled) setState({ status: "ready", summary, tasksSummary, tasks });
+        const trello = getTrelloRecent(5).catch((error: unknown) => {
+            if (error instanceof ApiError && error.status === 401) throw error;
+            return null;
+        });
+
+        Promise.all([getDashboardSummary(), getTasksSummary(), getTasks(), trello])
+            .then(([summary, tasksSummary, tasks, trello]) => {
+                if (!cancelled) setState({ status: "ready", summary, tasksSummary, tasks, trello });
             })
             .catch((error: unknown) => {
                 if (cancelled) return;
@@ -188,7 +194,7 @@ export default function DashboardPage() {
                         </div>
                         <div className="flex min-w-0 flex-col gap-6">
                             <UpcomingDeadlines tasks={state.status === "ready" ? state.tasks : []} />
-                            <TrelloActivity />
+                            <TrelloActivity recent={state.status === "ready" ? state.trello : null} />
                         </div>
                     </div>
                 </>

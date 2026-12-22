@@ -68,6 +68,24 @@ export class Meeting {
   @Column({ type: 'int', nullable: true })
   durationSeconds: number | null;
 
+  // ===== Trello: where the approved tasks of this meeting go =====
+  // Saved at the review, before the cards are sent: a retry reuses the same board
+
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  trelloBoardId: string | null;
+
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  trelloBoardName: string | null;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  trelloBoardUrl: string | null;
+
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  trelloListId: string | null;
+
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  trelloListName: string | null;
+
   // Owner of the meeting: every query is scoped to it
   @ManyToOne(() => User, { nullable: false, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'createdById' })

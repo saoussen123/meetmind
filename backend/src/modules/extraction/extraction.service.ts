@@ -15,11 +15,17 @@ import {
   AiReviewItem,
   AiServiceUnavailableError,
 } from '../ai-client/ai-client.service';
-import { localDay } from '../../common/dates';
+import {
+  DEFAULT_TIMEZONE,
+  implausibleDueDate,
+  localDay,
+  meetingReferenceDay,
+} from '../../common/dates';
 import { Meeting, MeetingStatus } from '../meetings/meeting.entity';
 import { MeetingsService } from '../meetings/meetings.service';
 import { TranscriptsService } from '../meetings/transcripts.service';
 import { Task } from '../tasks/task.entity';
+import { TrelloService, type TrelloSendResult } from '../trello/trello.service';
 import { Decision } from './decision.entity';
 import { ReviewDto } from './dto/review.dto';
 
@@ -42,6 +48,9 @@ export type MeetingResults = {
   tasks: Task[];
 };
 
+// POST /meetings/:id/review also says what happened on Trello
+export type ReviewResult = MeetingResults & { trello: TrelloSendResult };
+
 const EDITABLE_FIELDS = [
   'title',
   'description',
@@ -62,6 +71,7 @@ export class ExtractionService {
     private readonly meetingsService: MeetingsService,
     private readonly transcriptsService: TranscriptsService,
     private readonly aiClient: AiClientService,
+    private readonly trelloService: TrelloService,
     @InjectRepository(Meeting)
     private readonly meetingsRepository: Repository<Meeting>,
     @InjectRepository(Decision)
@@ -123,6 +133,11 @@ export class ExtractionService {
         meetingDate:
           meeting.meetingDate ??
           localDay(meeting.startedAt ?? meeting.createdAt),
+        // "Today" for the AI: relative dates ("Friday") are resolved from this instant, in this zone
+        meetingStartedAt: (
+          meeting.startedAt ?? meeting.createdAt
+        ).toISOString(),
+        timezone: DEFAULT_TIMEZONE,
         participants: meeting.participants,
         transcript: segments.map((s) => ({
           speaker: s.speaker,
@@ -130,7 +145,10 @@ export class ExtractionService {
           startTime: s.startTime,
         })),
       });
-      await this.saveProposals(meetingId, result);
+      await this.saveProposals(meetingId, {
+        ...result,
+        tasks: this.withPlausibleDueDates(meeting, result.tasks),
+      });
       this.logger.log(
         `Extraction done (meeting ${meetingId}: ${result.decisions.length} decisions, ${result.tasks.length} tasks)`,
       );
@@ -139,6 +157,24 @@ export class ExtractionService {
     } finally {
       this.extracting.delete(meetingId);
     }
+  }
+
+  // Safety net after the ai-service's: a due date before the meeting or more than a year
+  // after it (typically the wrong year) is dropped rather than saved
+  private withPlausibleDueDates(
+    meeting: Meeting,
+    tasks: AiExtractionResult['tasks'],
+  ): AiExtractionResult['tasks'] {
+    const referenceDay = meetingReferenceDay(meeting);
+    return tasks.map((task) => {
+      const problem =
+        task.dueDate && implausibleDueDate(task.dueDate, referenceDay);
+      if (!problem) return task;
+      this.logger.warn(
+        `Due date ${task.dueDate} dropped (meeting ${meeting.id}, task "${task.title.slice(0, 80)}"): ${problem}`,
+      );
+      return { ...task, dueDate: null };
+    });
   }
 
   private async saveProposals(
@@ -229,7 +265,7 @@ export class ExtractionService {
     userId: string,
     meetingId: string,
     dto: ReviewDto,
-  ): Promise<MeetingResults> {
+  ): Promise<ReviewResult> {
     const meeting = await this.meetingsService.findOne(userId, meetingId);
     if (meeting.status !== 'to_review') {
       throw new ConflictException('This meeting is not waiting for a review.');
@@ -253,7 +289,14 @@ export class ExtractionService {
     } finally {
       this.reviewing.delete(meetingId);
     }
-    return this.getResults(userId, meetingId);
+    // After the save: a Trello problem never fails the review (it is stored on the tasks)
+    // newBoardName / trelloTarget: only for this meeting, the default board is not changed
+    const trello = await this.trelloService.sendApprovedTasks(
+      meetingId,
+      userId,
+      { trelloTarget: dto.trelloTarget, newBoardName: dto.newBoardName },
+    );
+    return { ...(await this.getResults(userId, meetingId)), trello };
   }
 
   // Every proposed task exactly once; edited fields are only sent with "edit"

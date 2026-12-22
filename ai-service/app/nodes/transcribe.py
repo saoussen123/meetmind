@@ -20,6 +20,7 @@ from speechmatics.rt import (
 )
 
 from app.schemas import ErrorEvent, TranscriptEvent
+from app.vocabulary import build_additional_vocab
 
 logger = logging.getLogger("ai-service.transcribe")
 
@@ -78,9 +79,12 @@ class SpeechmaticsSession:
         language: str,
         sample_rate: int,
         events: "asyncio.Queue[dict[str, Any]]",
+        vocabulary: Optional[list[str]] = None,
     ) -> None:
         self._language = language
         self._sample_rate = sample_rate
+        # Team names and product words (DEFAULT_VOCAB) + the names sent by the backend
+        self._additional_vocab = build_additional_vocab(vocabulary)
         self._events = events
         self._client = AsyncClient(api_key=api_key, url=url or None)
         self._closed = False
@@ -100,6 +104,8 @@ class SpeechmaticsSession:
                 max_delay=MAX_DELAY,
                 diarization="speaker",
                 speaker_diarization_config=SpeakerDiarizationConfig(max_speakers=10),
+                # None rather than []: no vocabulary means the field is not sent at all
+                additional_vocab=self._additional_vocab or None,
             ),
             audio_format=AudioFormat(
                 encoding=AudioEncoding.PCM_S16LE,

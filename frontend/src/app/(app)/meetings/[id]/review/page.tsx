@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useId, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import SourceQuote from "@/components/meetings/SourceQuote";
@@ -8,7 +8,9 @@ import TaskDetails from "@/components/meetings/TaskDetails";
 import { ApiError, getMeeting, getMeetingResults, submitReview } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
 import { notifyMeetingsChanged } from "@/lib/meetings";
-import type { ApiMeeting, MeetingResults, MeetingTask, ReviewAction, TaskReview } from "@/types";
+import ReviewTrelloTarget, { type TrelloChoiceState } from "@/components/trello/ReviewTrelloTarget";
+import { formatShortDate, plural } from "@/lib/dates";
+import type { ApiMeeting, MeetingResults, MeetingTask, ReviewAction, ReviewResult, TaskReview, TrelloSendResult } from "@/types";
 
 type LoadState =
     | { status: "loading" }
@@ -58,6 +60,16 @@ function ReviewContent({ id }: { id: string }) {
     const [choices, setChoices] = useState<Record<string, Choice>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState("");
+    // After the submit: what was approved and what happened on Trello
+    const [submitted, setSubmitted] = useState<ReviewResult | null>(null);
+    // Trello for this meeting only: nothing = the default board
+    const [trello, setTrello] = useState<TrelloChoiceState>({ choice: {}, valid: true });
+
+    // Expired session: same behaviour as AuthGuard (stable: used in effects of child components)
+    const handleUnauthorized = useCallback(() => {
+        clearSession();
+        router.replace("/login");
+    }, [router]);
 
     useEffect(() => {
         let cancelled = false;
@@ -125,6 +137,10 @@ function ReviewContent({ id }: { id: string }) {
     const { meeting, results } = state;
     const meetingHref = `/meetings/${meeting.id}`;
 
+    if (submitted) {
+        return <ReviewDone result={submitted} meetingHref={meetingHref} />;
+    }
+
     if (meeting.status !== "to_review") {
         return (
             <div className="card flex flex-col items-center gap-3 px-5 py-12 text-center">
@@ -143,7 +159,9 @@ function ReviewContent({ id }: { id: string }) {
     const reviewed = tasks.filter((t) => choices[t.id]?.action).length;
     // An edited task must keep a title
     const invalidEdit = tasks.some((t) => choices[t.id]?.action === "edit" && !choices[t.id].title.trim());
-    const canSubmit = reviewed === tasks.length && !invalidEdit && !isSubmitting;
+    const canSubmit = reviewed === tasks.length && !invalidEdit && trello.valid && !isSubmitting;
+    // Pre-filled name of a new board: "Weekly sync – Dec 21"
+    const newBoardName = `${meeting.title} – ${formatShortDate(meeting.meetingDate ?? meeting.startedAt ?? meeting.createdAt)}`.slice(0, 100);
 
     function update(taskId: string, changes: Partial<Choice>) {
         setChoices((current) => ({ ...current, [taskId]: { ...current[taskId], ...changes } }));
@@ -171,9 +189,10 @@ function ReviewContent({ id }: { id: string }) {
             };
         });
         try {
-            await submitReview(meeting.id, review);
+            const result = await submitReview(meeting.id, review, trello.choice);
             notifyMeetingsChanged();
-            router.push(meetingHref);
+            setSubmitted(result);
+            window.scrollTo({ top: 0 });
         } catch (err) {
             if (err instanceof ApiError && err.status === 401) {
                 clearSession();
@@ -241,6 +260,8 @@ function ReviewContent({ id }: { id: string }) {
                 </ol>
             )}
 
+            <ReviewTrelloTarget defaultBoardName={newBoardName} onChange={setTrello} onUnauthorized={handleUnauthorized} />
+
             {submitError && (
                 <p role="alert" className="rounded-btn bg-danger-soft px-4 py-2.5 text-sm font-medium text-danger">
                     {submitError}
@@ -250,7 +271,11 @@ function ReviewContent({ id }: { id: string }) {
             <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-end">
                 {!canSubmit && !isSubmitting && (
                     <p className="text-sm text-muted sm:mr-auto">
-                        {invalidEdit ? "An edited task needs a title." : "Choose an action for every task to submit the review."}
+                        {invalidEdit
+                            ? "An edited task needs a title."
+                            : reviewed < tasks.length
+                              ? "Choose an action for every task to submit the review."
+                              : "Choose a Trello list or a board name, or use the default board."}
                     </p>
                 )}
                 <Link href={meetingHref} className="btn-outline">
@@ -368,5 +393,91 @@ export default function MeetingReviewPage() {
         <Suspense fallback={null}>
             <MeetingReview />
         </Suspense>
+    );
+}
+
+// "3 tasks sent to Trello" · "Trello not connected — connect it in Settings" …
+function TrelloOutcome({ trello }: { trello: TrelloSendResult }) {
+    const settingsLink = (
+        <Link href="/settings" className="font-semibold">
+            Settings
+        </Link>
+    );
+    const retryLink = (
+        <Link href="/tasks" className="font-semibold">
+            Tasks
+        </Link>
+    );
+    switch (trello.status) {
+        case "not_connected":
+            return <p className="text-[15px] text-muted">Trello not connected — connect it in {settingsLink}.</p>;
+        case "no_list":
+            return <p className="text-[15px] text-muted">Trello is connected but no board is chosen — choose one in {settingsLink}.</p>;
+        case "not_configured":
+            return <p className="text-[15px] text-muted">Trello is not set up on this server: the tasks stay in MeetMind.</p>;
+        case "board_failed":
+            return (
+                <p className="rounded-btn bg-danger-soft px-4 py-2.5 text-sm font-medium text-danger">
+                    {trello.error ?? "The Trello board could not be prepared."} The tasks are saved: retry from {retryLink}.
+                </p>
+            );
+        case "sent":
+            if (trello.sentCount === 0 && trello.failedCount === 0) {
+                return <p className="text-[15px] text-muted">{trello.error ?? "No task to send to Trello."}</p>;
+            }
+            return (
+                <div className="flex flex-col items-center gap-2">
+                    {trello.sentCount > 0 && (
+                        <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-btn bg-status-done-bg px-4 py-2.5 text-sm font-medium text-status-done-text">
+                            <span>
+                                {plural(trello.sentCount, "task")} sent to {trello.boardName ? `“${trello.boardName}”` : "Trello"}
+                            </span>
+                            {trello.boardUrl && (
+                                <a href={trello.boardUrl} target="_blank" rel="noopener noreferrer" className="font-bold">
+                                    Open board ↗
+                                </a>
+                            )}
+                        </p>
+                    )}
+                    {trello.failedCount > 0 && (
+                        <p className="text-sm font-semibold text-danger">
+                            {trello.failedCount} failed — retry from {retryLink}
+                        </p>
+                    )}
+                </div>
+            );
+    }
+}
+
+// Shown after the submit, instead of the proposals
+function ReviewDone({ result, meetingHref }: { result: ReviewResult; meetingHref: string }) {
+    const approved = result.tasks.filter((t) => t.status !== "rejected" && t.status !== "proposed").length;
+    const rejected = result.tasks.filter((t) => t.status === "rejected").length;
+
+    return (
+        <section aria-labelledby="review-done-title" className="card flex flex-col items-center gap-3 px-5 py-12 text-center">
+            <span aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-full bg-status-done-bg text-status-done-text">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12l5 5L20 7" />
+                </svg>
+            </span>
+            <h1 id="review-done-title" className="text-[22px] font-bold text-ink">
+                Review submitted
+            </h1>
+            <p className="text-[15px] text-muted">
+                {plural(approved, "task")} approved · {rejected} rejected
+            </p>
+            <div role="status">
+                <TrelloOutcome trello={result.trello} />
+            </div>
+            <div className="mt-3 flex flex-wrap justify-center gap-3">
+                <Link href={meetingHref} className="btn-primary">
+                    View the meeting
+                </Link>
+                <Link href="/tasks" className="btn-outline">
+                    Go to tasks
+                </Link>
+            </div>
+        </section>
     );
 }

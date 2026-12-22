@@ -6,11 +6,19 @@ import type {
     DashboardSummary,
     MeetingInput,
     MeetingResults,
+    ReviewResult,
     TaskFilters,
     TaskReview,
     TasksSummary,
     TaskUpdate,
     TranscriptSegment,
+    CreatedBoard,
+    TrelloBoard,
+    TrelloList,
+    TrelloRecent,
+    TrelloReviewChoice,
+    TrelloStatus,
+    TrelloTarget,
     User,
 } from "@/types";
 
@@ -129,9 +137,10 @@ export function runExtraction(id: string): Promise<ApiMeeting> {
     return apiPost<ApiMeeting>(`/meetings/${encodeURIComponent(id)}/extract`, {});
 }
 
-// One action per proposed task; the meeting is "done" afterwards
-export function submitReview(id: string, tasks: TaskReview[]): Promise<MeetingResults> {
-    return apiPost<MeetingResults>(`/meetings/${encodeURIComponent(id)}/review`, { tasks });
+// One action per proposed task; the meeting is "done" afterwards and the approved tasks go to Trello
+// trello: a list or a new board only for this meeting; without it, the default board is used
+export function submitReview(id: string, tasks: TaskReview[], trello: TrelloReviewChoice = {}): Promise<ReviewResult> {
+    return apiPost<ReviewResult>(`/meetings/${encodeURIComponent(id)}/review`, { tasks, ...trello });
 }
 
 // Counts and short lists of the user's meetings for /dashboard and the sidebar badge
@@ -156,4 +165,51 @@ export function getTasksSummary(): Promise<TasksSummary> {
 // 400 for a task that was not approved (proposed / rejected) or an invalid field
 export function updateTask(id: string, changes: TaskUpdate): Promise<ApiTask> {
     return apiPatch<ApiTask>(`/tasks/${encodeURIComponent(id)}`, changes);
+}
+
+// ===== Trello (each user connects their own account on /settings) =====
+
+// Trello's authorize page: it comes back to /settings/trello/callback#token=…
+export function getTrelloAuthUrl(): Promise<{ url: string }> {
+    return apiGet<{ url: string }>("/trello/auth-url");
+}
+
+// The token is checked with Trello and stored encrypted by the backend
+export function connectTrello(token: string): Promise<TrelloStatus> {
+    return apiPost<TrelloStatus>("/trello/connect", { token });
+}
+
+export function disconnectTrello(): Promise<void> {
+    return apiDelete("/trello/connect");
+}
+
+export function getTrelloStatus(): Promise<TrelloStatus> {
+    return apiGet<TrelloStatus>("/trello/status");
+}
+
+export function getTrelloBoards(): Promise<TrelloBoard[]> {
+    return apiGet<TrelloBoard[]>("/trello/boards");
+}
+
+export function getTrelloLists(boardId: string): Promise<TrelloList[]> {
+    return apiGet<TrelloList[]>(`/trello/boards/${encodeURIComponent(boardId)}/lists`);
+}
+
+// Where the approved tasks become cards
+export function setTrelloTarget(target: TrelloTarget): Promise<TrelloStatus> {
+    return apiPatch<TrelloStatus>("/trello/target", target);
+}
+
+// A new board with 5 lists (Backlog → Done); its "To Do" list becomes the default target
+export function createTrelloBoard(name: string): Promise<CreatedBoard> {
+    return apiPost<CreatedBoard>("/trello/boards", { name });
+}
+
+// Sends (or retries) one approved task: the task comes back with its card URL or its error
+export function sendTaskToTrello(id: string): Promise<ApiTask> {
+    return apiPost<ApiTask>(`/trello/tasks/${encodeURIComponent(id)}/send`, {});
+}
+
+export function getTrelloRecent(limit = 5): Promise<TrelloRecent> {
+    return apiGet<TrelloRecent>(`/trello/recent?limit=${limit}`);
 }

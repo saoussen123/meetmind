@@ -13,7 +13,11 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import type { AuthUser } from '../auth/auth.service';
 import { Meeting } from '../meetings/meeting.entity';
 import { ReviewDto } from './dto/review.dto';
-import { ExtractionService, type MeetingResults } from './extraction.service';
+import {
+  ExtractionService,
+  type MeetingResults,
+  type ReviewResult,
+} from './extraction.service';
 
 // The AI part of a meeting: /meetings/:id/extract, /results, /review (owner only)
 @Controller('meetings')
@@ -45,7 +49,7 @@ export class ExtractionController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReviewDto,
-  ): Promise<MeetingResults> {
+  ): Promise<ReviewResult> {
     return this.extractionService.review(user.id, id, dto);
   }
 }

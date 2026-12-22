@@ -98,7 +98,32 @@ describe('RecordingService', () => {
         MEETING_ID,
       );
       expect(aiClient.openTranscription).toHaveBeenCalledWith(
-        { meetingId: MEETING_ID, language: 'fr', sampleRate: 16000 },
+        {
+          meetingId: MEETING_ID,
+          language: 'fr',
+          sampleRate: 16000,
+          vocabulary: [],
+        },
+        expect.any(Object),
+      );
+    });
+
+    it('sends the participants and the user names as vocabulary', async () => {
+      meetingsService.startRecording.mockResolvedValue({
+        meeting: { ...meeting, participants: ['Feriel', 'saoussen@gmail.com'] },
+        previousStatus: 'draft',
+      });
+      await recordingService.start(
+        SOCKET,
+        { ...user, firstName: 'Saoussen', lastName: 'Mraihi' },
+        MEETING_ID,
+        emit,
+      );
+
+      expect(aiClient.openTranscription).toHaveBeenCalledWith(
+        expect.objectContaining({
+          vocabulary: ['Feriel', 'Saoussen', 'Saoussen Mraihi', 'Mraihi'],
+        }),
         expect.any(Object),
       );
     });

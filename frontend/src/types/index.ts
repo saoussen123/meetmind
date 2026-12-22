@@ -31,6 +31,12 @@ export type ApiMeeting = {
     startedAt: string | null; // ISO date-time, set when the recording starts
     endedAt: string | null;
     durationSeconds: number | null;
+    // The Trello board of this meeting, saved at the review (null before, or without Trello)
+    trelloBoardId: string | null;
+    trelloBoardName: string | null;
+    trelloBoardUrl: string | null;
+    trelloListId: string | null;
+    trelloListName: string | null;
     createdById: string;
     createdAt: string; // ISO date-time
     updatedAt: string;
@@ -135,6 +141,10 @@ export type ApiTask = {
     status: ApprovedTaskStatus;
     sourceQuote: string;
     createdAt: string;
+    // Trello: the card once sent, or why the last send failed (retry with POST /trello/tasks/:id/send)
+    trelloCardUrl: string | null;
+    sentToTrelloAt: string | null;
+    trelloError: string | null;
     // date: the planned day (YYYY-MM-DD), else when the recording started / the meeting was created
     meeting: { id: string; title: string; date: string };
 };
@@ -166,7 +176,7 @@ export type TaskUpdate = {
 };
 
 // GET /dashboard/summary (backend/src/modules/dashboard/dashboard.service.ts).
-// The task counts come from GET /tasks/summary; Trello has no backend yet.
+// The task counts come from GET /tasks/summary, the Trello ones from GET /trello/recent.
 export type DashboardSummary = {
     meetingsThisMonth: number; // created this calendar month
     meetingsLastMonth: number;
@@ -174,4 +184,60 @@ export type DashboardSummary = {
     tasksToValidate: number; // tasks proposed by the AI, waiting for a review
     needsReview: ApiMeeting[]; // status to_review, newest first, max 5
     recentMeetings: ApiMeeting[]; // any status, newest first, max 5
+};
+
+// ===== Trello (backend/src/modules/trello/trello.service.ts) =====
+
+// GET /trello/status; configured: the server has a TRELLO_API_KEY
+export type TrelloStatus = {
+    configured: boolean;
+    connected: boolean;
+    username: string | null;
+    boardId: string | null;
+    boardName: string | null;
+    boardUrl: string | null;
+    listId: string | null;
+    listName: string | null;
+};
+
+export type TrelloBoard = { id: string; name: string; url?: string };
+export type TrelloList = { id: string; name: string };
+
+// A board and one of its lists (PATCH /trello/target, the review's trelloTarget)
+export type TrelloTarget = { boardId: string; boardName: string; listId: string; listName: string };
+
+// POST /trello/boards: the new board (5 lists) and its "To Do" list, now the default target
+export type CreatedBoard = TrelloTarget & { boardUrl: string | null };
+
+// The Trello part of POST /meetings/:id/review, only for this meeting (nothing = the default board)
+export type TrelloReviewChoice = { trelloTarget?: TrelloTarget; newBoardName?: string };
+
+// What happened on Trello after a review (approved tasks are sent automatically)
+export type TrelloSendResult = {
+    connected: boolean;
+    // board_failed: the meeting's board could not be created or checked (error says why)
+    status: "sent" | "not_configured" | "not_connected" | "no_list" | "board_failed";
+    sentCount: number;
+    failedCount: number;
+    boardName: string | null;
+    boardUrl: string | null;
+    listName: string | null;
+    error: string | null;
+};
+
+// POST /meetings/:id/review
+export type ReviewResult = MeetingResults & { trello: TrelloSendResult };
+
+// GET /trello/recent: the last tasks sent, newest first
+export type TrelloRecent = {
+    connected: boolean;
+    sentCount: number; // all the tasks sent to Trello
+    tasks: {
+        id: string;
+        title: string;
+        meetingId: string;
+        meetingTitle: string;
+        sentToTrelloAt: string;
+        trelloCardUrl: string | null;
+    }[];
 };
