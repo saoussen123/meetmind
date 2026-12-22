@@ -4,7 +4,7 @@ import type { ApiTask } from "@/types";
 
 export function AssigneeAvatar({ name }: { name: string }) {
     return (
-        <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-soft text-xs font-bold text-violet">
+        <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent">
             {initialsOf(name)}
         </span>
     );

@@ -83,7 +83,7 @@ export default function LoginPage() {
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 placeholder="Email address"
-                                className="h-14 rounded-sm border border-line-strong bg-subtle px-4 text-lg text-ink placeholder:text-muted focus:border-sky focus:ring-[3px] focus:ring-sky-soft focus:outline-none"
+                                className="h-14 rounded-sm border border-line-strong bg-subtle px-4 text-lg text-ink placeholder:text-muted focus:border-accent focus:ring-[3px] focus:ring-accent-soft focus:outline-none"
                             />
 
                             <label htmlFor="password" className="sr-only">
@@ -95,21 +95,21 @@ export default function LoginPage() {
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder="Password"
-                                className="h-14 rounded-sm border border-line-strong bg-subtle px-4 text-lg text-ink placeholder:text-muted focus:border-sky focus:ring-[3px] focus:ring-sky-soft focus:outline-none"
+                                className="h-14 rounded-sm border border-line-strong bg-subtle px-4 text-lg text-ink placeholder:text-muted focus:border-accent focus:ring-[3px] focus:ring-accent-soft focus:outline-none"
                             />
 
-                            <Link href="#" className="self-end text-[15px] font-semibold text-sky-dark hover:underline">
+                            <Link href="#" className="self-end text-[15px] font-semibold text-accent hover:text-accent-hover hover:underline">
                                 Forgot password?
                             </Link>
                         </div>
 
                         {displayedError && (
-                            <p role="alert" className="rounded-btn bg-status-error-bg px-4 py-2.5 text-sm font-medium text-status-error-text">
+                            <p role="alert" className="rounded-btn bg-danger-soft px-4 py-2.5 text-sm font-medium text-danger">
                                 {displayedError}
                             </p>
                         )}
 
-                        <button type="submit" disabled={isSubmitting} className="btn-sky w-full disabled:opacity-60">
+                        <button type="submit" disabled={isSubmitting} className="btn-primary h-14 w-full text-[19px] disabled:opacity-60">
                             {isSubmitting ? "Signing in…" : "Sign in"}
                         </button>
                     </form>
@@ -132,7 +132,7 @@ export default function LoginPage() {
 
                     <p className="text-[17px] text-muted">
                         Don&apos;t have a MeetMind account?{" "}
-                        <Link href="/register" className="font-bold text-sky-dark hover:underline">
+                        <Link href="/register" className="font-bold text-accent hover:text-accent-hover hover:underline">
                             Sign up now
                         </Link>
                     </p>
@@ -151,14 +151,14 @@ export default function LoginPage() {
                         </p>
                     </div>
 
-                    <Link href="#" className="rounded-full bg-sky-soft px-6 py-3 text-[17px] font-bold text-sky-dark hover:bg-sky hover:text-white">
+                    <Link href="#" className="rounded-full bg-accent-soft px-6 py-3 text-[17px] font-bold text-accent hover:bg-sidebar-active hover:text-accent-hover">
                         Learn more
                     </Link>
 
                     <div aria-hidden="true" className="flex items-center gap-1.5">
-                        <span className="h-1.5 w-1.5 rounded-full bg-sky/30" />
-                        <span className="h-1.5 w-1.5 rounded-full bg-sky" />
-                        <span className="h-1.5 w-[30px] rounded-full bg-sky/30" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-accent/30" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                        <span className="h-1.5 w-[30px] rounded-full bg-accent/30" />
                     </div>
                 </aside>
             </main>

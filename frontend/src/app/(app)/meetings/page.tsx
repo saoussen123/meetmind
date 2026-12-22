@@ -103,7 +103,7 @@ export default function MeetingsPage() {
                     <p className="page-subtitle">Record a meeting to generate the summary and the tasks.</p>
                 </div>
 
-                <Link href="/meetings/new" className="btn-primary text-white hover:text-white">
+                <Link href="/meetings/new" className="btn-primary">
                     {plusIcon}
                     New meeting
                 </Link>
@@ -132,7 +132,7 @@ export default function MeetingsPage() {
 
             {state.status === "error" && (
                 <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                    <p className="text-[15px] font-medium text-status-error-text">{state.message}</p>
+                    <p className="text-[15px] font-medium text-danger">{state.message}</p>
                     <button
                         type="button"
                         onClick={() => {
@@ -153,7 +153,7 @@ export default function MeetingsPage() {
                         <p className="max-w-[420px] text-[15px] text-muted">
                             Record your first meeting: the summary and the tasks will appear here once it is processed.
                         </p>
-                        <Link href="/meetings/new" className="btn-primary mt-2 text-white hover:text-white">
+                        <Link href="/meetings/new" className="btn-outline mt-2">
                             {plusIcon}
                             New meeting
                         </Link>

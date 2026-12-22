@@ -2,8 +2,8 @@ import type { TaskStatus } from "@/types";
 
 const styles: Record<TaskStatus, { label: string; badge: string }> = {
     proposed: { label: "Proposed", badge: "bg-status-review-bg text-status-review-text" },
-    todo: { label: "To do", badge: "bg-sky-soft text-sky-dark" },
-    in_progress: { label: "In progress", badge: "bg-violet-soft text-violet" },
+    todo: { label: "To do", badge: "bg-surface text-ink ring-1 ring-line-strong ring-inset" },
+    in_progress: { label: "In progress", badge: "bg-accent-soft text-accent" },
     done: { label: "Done", badge: "bg-status-done-bg text-status-done-text" },
     rejected: { label: "Rejected", badge: "bg-status-imported-bg text-status-imported-text" },
 };

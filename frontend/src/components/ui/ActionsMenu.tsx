@@ -13,7 +13,7 @@ type ActionsMenuProps = {
 
 const itemBase = "flex w-full items-center gap-2.5 rounded-btn px-3 py-2 text-left text-sm font-semibold no-underline hover:bg-subtle focus:bg-subtle focus:outline-none";
 const itemClassName = `${itemBase} text-ink hover:text-ink`;
-const dangerItemClassName = `${itemBase} text-status-error-text hover:text-status-error-text`;
+const dangerItemClassName = `${itemBase} text-danger hover:text-danger`;
 
 // "⋯" button with a menu of links and actions. The menu is position: fixed so a table's
 // horizontal scroll container does not cut it off.

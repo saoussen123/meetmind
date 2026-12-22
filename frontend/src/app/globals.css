@@ -2,34 +2,44 @@
 
 /* =========================================================
    MeetMind — Design tokens
-   Utilisation : bg-aubergine, text-muted, border-line,
-   rounded-card, font-mono, bg-status-done-bg ...
+   Tokens are named by role, not by color: to change the
+   palette, only edit the values below.
+   Utilisation : bg-primary, text-accent, text-muted,
+   border-line, rounded-card, font-mono, bg-status-done-bg ...
    ========================================================= */
 
 @theme {
-  /* --- Couleurs de marque --- */
-  --color-aubergine: #241436;
-  --color-aubergine-light: #3A2456;
-  --color-aubergine-text: #C9BEDA;
+  /* --- Sidebar --- */
+  --color-sidebar: #F1EEFB;
+  --color-sidebar-active: #E0D9F7;
+  --color-sidebar-text: #544C70;
+  --color-sidebar-text-active: #2A2245;
+  --color-sidebar-border: #E4E0F0;
 
-  --color-brand-red: #D7372A;
-  --color-brand-red-dark: #B92C21;
+  /* --- Actions --- */
+  --color-primary: #D4C6FA;          /* main buttons (pastel lavender) */
+  --color-primary-hover: #C3B1F5;
+  --color-primary-border: #B9A6F0;
+  --color-on-primary: #2A2245;       /* text on primary buttons (dark, never white) */
 
-  --color-violet: #6B3FA0;
-  --color-violet-dark: #4E2C78;
-  --color-violet-soft: #F4F0FA;
+  --color-accent: #5B3FB0;           /* links, focus ring, active indicator, selected tabs */
+  --color-accent-hover: #4A3294;
+  --color-accent-soft: #ECE7FB;      /* tags, focus halo, light highlights */
 
-  --color-sky: #128BEA;
-  --color-sky-dark: #0B6FC6;
-  --color-sky-soft: #EAF4FF;
+  --color-danger: #B42318;           /* delete buttons, errors, overdue */
+  --color-danger-soft: #FDECEA;
+
+  /* --- Speakers (anonymous avatars; speaker A uses accent) --- */
+  --color-speaker-b: #8E2A57;
+  --color-speaker-b-soft: #F6DCE8;
 
   /* --- Neutres --- */
-  --color-ink: #1E1A24;
-  --color-muted: #5A5463;
-  --color-line: #E3DFE8;
-  --color-line-strong: #D6D1DD;
-  --color-canvas: #F5F4F7;
-  --color-subtle: #FAF9FB;
+  --color-ink: #1E1A2B;
+  --color-muted: #5E587A;
+  --color-line: #E4E0F0;
+  --color-line-strong: #D6D0EA;
+  --color-canvas: #FAF9FD;
+  --color-subtle: #F7F5FC;
   --color-surface: #FFFFFF;
   --color-login-bg: #F4F4F4;
 
@@ -74,25 +84,33 @@
   }
 
   a {
-    color: var(--color-violet);
+    color: var(--color-accent);
   }
 
   a:hover {
-    color: var(--color-violet-dark);
+    color: var(--color-accent-hover);
   }
 }
 
 @layer components {
+  /* One per page: the main action */
   .btn-primary {
-    @apply inline-flex h-[46px] items-center justify-center gap-2 rounded-btn bg-brand-red px-5 text-[15px] font-bold text-white transition hover:bg-brand-red-dark;
+    @apply inline-flex h-[46px] items-center justify-center gap-2 rounded-btn border border-primary-border bg-primary px-5 text-[15px] font-semibold text-on-primary transition hover:bg-primary-hover hover:text-on-primary;
   }
 
+  /* Secondary actions */
   .btn-outline {
-    @apply inline-flex h-[46px] items-center justify-center gap-2 rounded-btn border-[1.5px] border-aubergine bg-surface px-5 text-[15px] font-bold text-aubergine transition hover:bg-violet-soft;
+    @apply inline-flex h-[46px] items-center justify-center gap-2 rounded-btn border-[1.5px] border-ink bg-surface px-5 text-[15px] font-bold text-ink transition hover:bg-subtle hover:text-ink;
   }
 
-  .btn-sky {
-    @apply inline-flex h-14 items-center justify-center gap-2 rounded bg-sky px-5 text-[19px] font-bold text-white transition hover:bg-sky-dark;
+  /* Destructive confirmation (delete, stop recording) */
+  .btn-danger {
+    @apply inline-flex h-[46px] items-center justify-center gap-2 rounded-btn border border-danger bg-danger px-5 text-[15px] font-semibold text-white transition hover:opacity-90 hover:text-white;
+  }
+
+  /* Destructive secondary action (opens a confirmation) */
+  .btn-danger-outline {
+    @apply inline-flex h-[46px] items-center justify-center gap-2 rounded-btn border-[1.5px] border-danger bg-surface px-5 text-[15px] font-bold text-danger transition hover:bg-danger-soft hover:text-danger;
   }
 
   .label {
@@ -100,7 +118,7 @@
   }
 
   .input {
-    @apply h-[46px] w-full rounded-btn border border-line-strong bg-surface px-3.5 text-[15px] text-ink placeholder:text-muted focus:border-violet focus:ring-[3px] focus:ring-status-processing-bg focus:outline-none;
+    @apply h-[46px] w-full rounded-btn border border-line-strong bg-surface px-3.5 text-[15px] text-ink placeholder:text-muted focus:border-accent focus:ring-[3px] focus:ring-accent-soft focus:outline-none;
   }
 
   .card {

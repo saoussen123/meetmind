@@ -1,0 +1,10 @@
+/* Dot grid behind the hero, fading toward the edges */
+.dotGrid {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--color-accent) 15%, transparent) 1.2px,
+    transparent 1.6px
+  );
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 30%, black 35%, transparent 72%);
+  mask-image: radial-gradient(ellipse at 50% 30%, black 35%, transparent 72%);
+}

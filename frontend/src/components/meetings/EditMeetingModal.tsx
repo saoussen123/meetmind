@@ -70,7 +70,7 @@ function EditForm({ meeting, onClose, onSaved, onUnauthorized }: { meeting: ApiM
             <MeetingFields value={value} onChange={setValue} titleInvalid={Boolean(error) && !value.title.trim()} languageLocked={languageLocked} />
 
             {error && (
-                <p role="alert" className="rounded-btn bg-status-error-bg px-4 py-2.5 text-sm font-medium text-status-error-text">
+                <p role="alert" className="rounded-btn bg-danger-soft px-4 py-2.5 text-sm font-medium text-danger">
                     {error}
                 </p>
             )}

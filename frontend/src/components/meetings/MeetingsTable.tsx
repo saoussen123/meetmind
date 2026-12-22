@@ -72,7 +72,7 @@ export default function MeetingsTable({ meetings: source, variant = "full", init
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Search a meeting"
-                        className="input h-11 pl-10 focus:ring-violet-soft"
+                        className="input h-11 pl-10"
                     />
                 </div>
 
@@ -88,7 +88,7 @@ export default function MeetingsTable({ meetings: source, variant = "full", init
                                 onClick={() => setFilter(f.value)}
                                 className={`h-9 rounded-btn px-3.5 text-sm ${
                                     active
-                                        ? "border-[1.5px] border-ink bg-ink font-bold text-white"
+                                        ? "border-[1.5px] border-accent bg-accent-soft font-bold text-accent"
                                         : "border-[1.5px] border-line bg-surface font-semibold text-ink hover:bg-subtle"
                                 }`}
                             >

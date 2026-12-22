@@ -13,7 +13,7 @@ export default function StatCard({
     value,
     valueClassName = "text-ink",
     icon,
-    iconClassName = "bg-violet-soft text-violet",
+    iconClassName = "bg-accent-soft text-accent",
     hint,
 }: StatCardProps) {
     const labelElement = <span className="text-sm font-semibold text-muted">{label}</span>;

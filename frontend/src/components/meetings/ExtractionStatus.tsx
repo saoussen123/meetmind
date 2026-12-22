@@ -38,18 +38,18 @@ export default function ExtractionStatus({ meeting, onStarted, onUnauthorized }:
     return (
         <section
             aria-labelledby="extraction-title"
-            className={`card flex flex-col gap-4 p-6 sm:p-7 ${failed ? "border-status-error-dot/40" : ""}`}
+            className={`card flex flex-col gap-4 p-6 sm:p-7 ${failed ? "border-danger/40" : ""}`}
         >
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                     {!failed && (
-                        <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-violet" />
+                        <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-accent" />
                     )}
                     <div className="flex flex-col">
                         <h2 id="extraction-title" className="text-lg font-bold text-ink">
                             {failed ? "The extraction failed" : "Extracting decisions and tasks…"}
                         </h2>
-                        <p role={failed ? "alert" : "status"} className={`text-sm ${failed ? "text-status-error-text" : "text-muted"}`}>
+                        <p role={failed ? "alert" : "status"} className={`text-sm ${failed ? "text-danger" : "text-muted"}`}>
                             {failed
                                 ? meeting.errorMessage
                                 : "The AI is reading the transcript. This page updates by itself when it is done."}
@@ -74,7 +74,7 @@ export default function ExtractionStatus({ meeting, onStarted, onUnauthorized }:
             )}
 
             {error && (
-                <p role="alert" className="rounded-btn bg-status-error-bg px-4 py-2.5 text-sm font-medium text-status-error-text">
+                <p role="alert" className="rounded-btn bg-danger-soft px-4 py-2.5 text-sm font-medium text-danger">
                     {error}
                 </p>
             )}

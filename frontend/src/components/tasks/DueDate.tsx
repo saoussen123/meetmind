@@ -14,7 +14,7 @@ export default function DueDate({ task }: { task: Pick<ApiTask, "dueDate" | "sta
     }
     if (isOverdue(task)) {
         return (
-            <span className="font-mono text-[13px] font-semibold whitespace-nowrap text-status-error-text">
+            <span className="font-mono text-[13px] font-semibold whitespace-nowrap text-danger">
                 {formatShortDate(task.dueDate)}
                 <span className="sr-only"> (overdue)</span>
             </span>

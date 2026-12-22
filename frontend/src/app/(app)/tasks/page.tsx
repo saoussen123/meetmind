@@ -135,7 +135,7 @@ function TasksContent() {
     if (state.status === "error") {
         return (
             <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                <p className="text-[15px] font-medium text-status-error-text">{state.message}</p>
+                <p className="text-[15px] font-medium text-danger">{state.message}</p>
                 <button
                     type="button"
                     onClick={() => {
@@ -163,13 +163,13 @@ function TasksContent() {
                 <StatCard label="To do" value={summary.todo} />
                 <StatCard label="In progress" value={summary.inProgress} />
                 <StatCard label="Done" value={summary.done} />
-                <StatCard label="Overdue" value={summary.overdue} valueClassName="text-status-error-text" />
+                <StatCard label="Overdue" value={summary.overdue} valueClassName="text-danger" />
             </div>
 
             {tasks.length === 0 ? (
                 <div className="card flex flex-col items-center gap-4 px-6 py-12 text-center">
                     <p className="text-[15px] text-muted">No tasks yet. Approved tasks from your meetings will appear here.</p>
-                    <Link href="/meetings" className="btn-outline hover:text-aubergine">
+                    <Link href="/meetings" className="btn-outline">
                         Go to meetings
                     </Link>
                 </div>
@@ -186,7 +186,7 @@ function TasksContent() {
                         onViewChange={changeView}
                     />
 
-                    <p role="status" className={message ? `text-sm font-medium ${message.error ? "text-status-error-text" : "text-status-done-text"}` : "sr-only"}>
+                    <p role="status" className={message ? `text-sm font-medium ${message.error ? "text-danger" : "text-status-done-text"}` : "sr-only"}>
                         {message?.text}
                     </p>
 

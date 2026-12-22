@@ -88,11 +88,11 @@ export default function Sidebar() {
         };
     }, [pathname, changes]);
 
-    // Red count badge on the Meetings item
+    // Count badge on the Meetings item
     const badges: Record<string, number> = { "/meetings": toReviewCount };
 
     return (
-        <nav aria-label="Main navigation" className="w-full bg-aubergine md:w-24 md:pt-3">
+        <nav aria-label="Main navigation" className="w-full border-b border-sidebar-border bg-sidebar md:w-24 md:border-r md:border-b-0 md:pt-3">
             {/* Horizontal bar on small screens, vertical column from md */}
             <ul className="flex md:flex-col">
                 {links.map((link) => {
@@ -106,8 +106,8 @@ export default function Sidebar() {
                                 aria-current={active ? "page" : undefined}
                                 className={`flex flex-col items-center gap-1.5 border-l-[3px] px-1 py-3.5 text-[13px] ${
                                     active
-                                        ? "border-brand-red bg-aubergine-light font-bold text-white hover:text-white"
-                                        : "border-transparent font-semibold text-aubergine-text hover:text-white"
+                                        ? "border-accent bg-sidebar-active font-bold text-sidebar-text-active hover:text-sidebar-text-active"
+                                        : "border-transparent font-semibold text-sidebar-text hover:bg-sidebar-active/60 hover:text-sidebar-text-active"
                                 }`}
                             >
                                 {badge > 0 ? (
@@ -115,7 +115,7 @@ export default function Sidebar() {
                                         {link.icon}
                                         <span
                                             aria-hidden="true"
-                                            className="absolute -top-2 -right-3 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-red px-1 text-[11px] font-bold text-white"
+                                            className="absolute -top-2 -right-3 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-white"
                                         >
                                             {badge}
                                         </span>

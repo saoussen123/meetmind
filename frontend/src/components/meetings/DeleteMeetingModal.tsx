@@ -57,7 +57,7 @@ export default function DeleteMeetingModal({ meeting, onClose, onDeleted, onUnau
                         onClick={handleDelete}
                         disabled={recording || isDeleting}
                         aria-describedby={recording ? "delete-recording-hint" : undefined}
-                        className="btn-primary disabled:opacity-60"
+                        className="btn-danger disabled:opacity-60"
                     >
                         {isDeleting ? "Deleting…" : "Delete"}
                     </button>
@@ -75,7 +75,7 @@ export default function DeleteMeetingModal({ meeting, onClose, onDeleted, onUnau
                         </p>
                     )}
                     {error && (
-                        <p role="alert" className="rounded-btn bg-status-error-bg px-4 py-2.5 text-sm font-medium text-status-error-text">
+                        <p role="alert" className="rounded-btn bg-danger-soft px-4 py-2.5 text-sm font-medium text-danger">
                             {error}
                         </p>
                     )}

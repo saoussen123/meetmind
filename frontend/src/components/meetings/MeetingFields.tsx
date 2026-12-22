@@ -94,9 +94,9 @@ export default function MeetingFields({ value, onChange, titleInvalid = false, l
 
             <div className="flex flex-col gap-2">
                 <label htmlFor={`${id}-participants`} className="label">Participants</label>
-                <div className="flex min-h-[46px] flex-wrap items-center gap-2 rounded-btn border border-line-strong bg-surface px-2 py-1.5 focus-within:border-violet focus-within:ring-[3px] focus-within:ring-status-processing-bg">
+                <div className="flex min-h-[46px] flex-wrap items-center gap-2 rounded-btn border border-line-strong bg-surface px-2 py-1.5 focus-within:border-accent focus-within:ring-[3px] focus-within:ring-accent-soft">
                     {participants.map((participant) => (
-                        <span key={participant} className="inline-flex items-center gap-1.5 rounded-badge bg-violet-soft px-2.5 py-1 text-sm font-semibold text-ink">
+                        <span key={participant} className="inline-flex items-center gap-1.5 rounded-badge bg-accent-soft px-2.5 py-1 text-sm font-semibold text-ink">
                             {participant}
                             <button
                                 type="button"
