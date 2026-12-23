@@ -42,13 +42,20 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  // Public: the login and register pages show "Continue with Google" only when it can work
+  @Get('providers')
+  providers(): { google: boolean } {
+    return { google: isGoogleEnabled(this.config) };
+  }
+
   @Get('me')
   @UseGuards(JwtAuthGuard)
   me(@CurrentUser() user: AuthUser): AuthUser {
     return user;
   }
 
-  // With Google keys the guard redirects to Google and this handler never runs
+  // With Google keys the guard redirects to Google and this handler never runs.
+  // ?invite=<token>: kept through the redirect in the OAuth state (see GoogleAuthGuard)
   @Get('google')
   @UseGuards(GoogleAuthGuard)
   google(@Res() res: Response) {
@@ -61,15 +68,23 @@ export class AuthController {
     const user = req.user as User | null | undefined;
 
     if (!user) {
-      const error = isGoogleEnabled(this.config)
-        ? 'google_failed'
-        : 'google_disabled';
+      // access_denied: the user clicked "Cancel" on Google's consent screen
+      const error = !isGoogleEnabled(this.config)
+        ? 'google_disabled'
+        : req.query.error === 'access_denied'
+          ? 'google_cancelled'
+          : 'google_failed';
       return res.redirect(`${this.frontendUrl}/login?error=${error}`);
     }
 
     const token = await this.authService.signToken(user);
+    // Back to the invite page when the sign-in started there, else /dashboard (frontend default)
+    const { invite } = await this.authService.readGoogleState(req.query.state);
+    const next = invite
+      ? `&next=${encodeURIComponent(`/invite/${invite}`)}`
+      : '';
     return res.redirect(
-      `${this.frontendUrl}/auth/callback?token=${encodeURIComponent(token)}`,
+      `${this.frontendUrl}/auth/callback?token=${encodeURIComponent(token)}${next}`,
     );
   }
 }

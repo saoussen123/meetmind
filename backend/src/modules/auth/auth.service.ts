@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -15,6 +16,15 @@ import { RegisterDto } from './dto/register.dto';
 const SALT_ROUNDS = 10;
 const UNIQUE_VIOLATION = '23505'; // PostgreSQL error code
 const INVALID_CREDENTIALS = 'Invalid email or password';
+
+// The OAuth "state" sent to Google and back: signed, short-lived, and with its own audience so it
+// can never be used as an access token (and an access token never as a state)
+const GOOGLE_STATE_AUDIENCE = 'google-oauth-state';
+const GOOGLE_STATE_TTL = '10m';
+// An invite link token (43 base64url characters; same check as the invites routes)
+const INVITE_TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
+
+type GoogleState = { invite?: string };
 
 export type AuthUser = Pick<User, 'id' | 'email' | 'firstName' | 'lastName'>;
 
@@ -36,6 +46,8 @@ export type GoogleUserData = {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
@@ -90,7 +102,40 @@ export class AuthService {
     return this.buildResponse(user);
   }
 
-  async validateGoogleUser(data: GoogleUserData): Promise<User> {
+  // GET /auth/google?invite=<token>: the state Google sends back to the callback
+  createGoogleState(invite: unknown): Promise<string> {
+    const payload: GoogleState =
+      typeof invite === 'string' && INVITE_TOKEN.test(invite) ? { invite } : {};
+    return this.jwtService.signAsync(payload, {
+      audience: GOOGLE_STATE_AUDIENCE,
+      expiresIn: GOOGLE_STATE_TTL,
+    });
+  }
+
+  // The invite carried by the state; never throws (a missing, expired or forged state: no invite)
+  async readGoogleState(state: unknown): Promise<{ invite: string | null }> {
+    if (typeof state !== 'string' || !state) return { invite: null };
+    try {
+      const payload = await this.jwtService.verifyAsync<GoogleState>(state, {
+        audience: GOOGLE_STATE_AUDIENCE,
+      });
+      return {
+        invite:
+          typeof payload.invite === 'string' &&
+          INVITE_TOKEN.test(payload.invite)
+            ? payload.invite
+            : null,
+      };
+    } catch {
+      return { invite: null };
+    }
+  }
+
+  // invite: the token kept through the OAuth redirect, when the sign-in started on an invite page
+  async validateGoogleUser(
+    data: GoogleUserData,
+    invite: string | null = null,
+  ): Promise<User> {
     const byProvider = await this.usersService.findByProviderId(
       data.providerId,
     );
@@ -117,12 +162,36 @@ export class AuthService {
       providerId: data.providerId,
       avatarUrl: data.avatarUrl,
     });
+    // Invited: joins that workspace with the invite's role, without a personal workspace
+    if (invite && (await this.joinInvitedWorkspace(invite, user))) {
+      return user;
+    }
+    // Like an email sign-up: their own workspace, as its project manager
     await this.workspacesService.createPersonal(user);
     return user;
   }
 
+  // false when the invite cannot be used (expired, already used, sent to another email…): the new
+  // account then gets a personal workspace, and the invite page explains what happened
+  private async joinInvitedWorkspace(
+    invite: string,
+    user: User,
+  ): Promise<boolean> {
+    try {
+      await this.workspacesService.acceptInvite(invite, user);
+      return true;
+    } catch (error) {
+      this.logger.warn(
+        `Invite not accepted after Google sign-up (user ${user.id}): ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return false;
+    }
+  }
+
   // Shared by JwtStrategy (HTTP) and the recording gateway (WebSocket)
   async userFromPayload(payload: JwtPayload): Promise<AuthUser | null> {
+    // A token without a user (e.g. an OAuth state) is never a session
+    if (typeof payload.sub !== 'string' || !payload.sub) return null;
     const user = await this.usersService.findById(payload.sub);
     return user ? this.toAuthUser(user) : null;
   }

@@ -106,6 +106,18 @@ export function login(email: string, password: string): Promise<AuthResponse> {
     return apiPost<AuthResponse>("/auth/login", { email, password });
 }
 
+// Public: which sign-in methods the backend can offer (the Google button is hidden otherwise)
+export function getAuthProviders(): Promise<{ google: boolean }> {
+    return apiGet<{ google: boolean }>("/auth/providers", null);
+}
+
+// Starts Google sign-in on the backend. From an invite page (next = /invite/<token>) the token goes
+// along: the backend keeps it through Google's redirect and sends the user back to the invite.
+export function googleSignInUrl(next: string | null): string {
+    const invite = next?.match(/^\/invite\/([A-Za-z0-9_-]{20,64})$/)?.[1];
+    return `${API_URL}/auth/google${invite ? `?invite=${invite}` : ""}`;
+}
+
 // Pass a token explicitly when it is not saved yet (Google callback)
 export function getMe(token?: string): Promise<User> {
     return apiGet<User>("/auth/me", token);

@@ -4,17 +4,17 @@ import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Logo from "@/components/ui/Logo";
+import GoogleSignIn from "@/components/auth/GoogleSignIn";
 import LoginIllustration from "@/components/auth/LoginIllustration";
-import { API_URL, ApiError, login } from "@/lib/api";
+import { ApiError, login } from "@/lib/api";
 import { saveSession } from "@/lib/auth";
-import { nextFromUrl, rememberNextPath } from "@/lib/workspace";
-
-const GOOGLE_AUTH_URL = API_URL + "/auth/google";
+import { nextFromUrl } from "@/lib/workspace";
 
 // Errors sent back by the backend Google SSO redirect (?error=...)
 const GOOGLE_ERRORS: Record<string, string> = {
     google_failed: "Google sign-in failed. Please try again.",
-    google_disabled: "Google sign-in is not configured yet.",
+    google_cancelled: "Google sign-in was cancelled. Try again, or sign in with your email and password.",
+    google_disabled: "Google sign-in is not available. Sign in with your email and password.",
 };
 
 // Reads ?error= from the URL on the client ("" during server rendering), without useSearchParams/Suspense
@@ -118,22 +118,7 @@ export default function LoginPage() {
                         </button>
                     </form>
 
-                    <div className="flex flex-col gap-3.5">
-                        <span className="text-lg font-semibold text-ink">Or sign in with</span>
-                        <Link
-                            href={GOOGLE_AUTH_URL}
-                            onClick={() => rememberNextPath(next)}
-                            className="inline-flex h-[52px] w-fit items-center gap-2.5 rounded bg-login-bg px-[18px] font-bold text-ink hover:bg-line"
-                        >
-                            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <circle cx="12" cy="12" r="9" />
-                                <path d="M3 12h18" />
-                                <path d="M12 3a14 14 0 0 1 0 18" />
-                                <path d="M12 3a14 14 0 0 0 0 18" />
-                            </svg>
-                            Google
-                        </Link>
-                    </div>
+                    <GoogleSignIn next={next} size="lg" />
 
                     <p className="text-[17px] text-muted">
                         Don&apos;t have a MeetMind account?{" "}

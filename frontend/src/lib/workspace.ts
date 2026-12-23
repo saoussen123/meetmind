@@ -29,7 +29,7 @@ export function workspaceInitials(name: string): string {
 }
 
 // Where to come back after signing in (?next=/invite/…): only a path of this site
-function safeNextPath(next: string | null | undefined): string | null {
+export function safeNextPath(next: string | null | undefined): string | null {
     if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return null;
     return next;
 }
@@ -38,20 +38,6 @@ function safeNextPath(next: string | null | undefined): string | null {
 export function nextFromUrl(): string | null {
     if (typeof window === "undefined") return null;
     return safeNextPath(new URLSearchParams(window.location.search).get("next"));
-}
-
-// Google sign-in leaves the site: the page to come back to is kept in a short-lived cookie
-const NEXT_COOKIE = "meetmind_next";
-
-export function rememberNextPath(next: string | null): void {
-    const safe = safeNextPath(next);
-    if (safe) document.cookie = `${NEXT_COOKIE}=${encodeURIComponent(safe)}; Path=/; Max-Age=600; SameSite=Lax`;
-}
-
-export function takeNextPath(): string | null {
-    const match = document.cookie.split("; ").find((part) => part.startsWith(`${NEXT_COOKIE}=`));
-    document.cookie = `${NEXT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
-    return match ? safeNextPath(decodeURIComponent(match.slice(NEXT_COOKIE.length + 1))) : null;
 }
 
 // "Workspace settings" in the header menu, clicked while already on /settings: the Workspace card is

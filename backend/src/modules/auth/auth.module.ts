@@ -1,4 +1,4 @@
-import { Logger, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
@@ -7,7 +7,7 @@ import { WorkspacesModule } from '../workspaces/workspaces.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { GoogleAuthGuard } from './google-auth.guard';
-import { GoogleStrategy, isGoogleEnabled } from './google.strategy';
+import { createGoogleStrategy, GoogleStrategy } from './google.strategy';
 import { JwtStrategy } from './jwt.strategy';
 
 @Module({
@@ -30,19 +30,12 @@ import { JwtStrategy } from './jwt.strategy';
     AuthService,
     JwtStrategy,
     GoogleAuthGuard,
-    // Registered only when both Google keys are set
+    // Registered only when every Google variable is set ("Google SSO enabled / disabled" at startup)
     {
       provide: GoogleStrategy,
       inject: [ConfigService, AuthService],
-      useFactory: (config: ConfigService, authService: AuthService) => {
-        if (!isGoogleEnabled(config)) {
-          new Logger('AuthModule').warn(
-            'Google SSO disabled: missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET',
-          );
-          return null;
-        }
-        return new GoogleStrategy(config, authService);
-      },
+      useFactory: (config: ConfigService, authService: AuthService) =>
+        createGoogleStrategy(config, authService),
     },
   ],
   // verifyAccessToken is used by the recording gateway
