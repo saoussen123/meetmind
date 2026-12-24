@@ -31,7 +31,12 @@ export type AuthUser = Pick<User, 'id' | 'email' | 'firstName' | 'lastName'>;
 export type AuthResponse = {
   accessToken: string;
   user: AuthUser;
+  // Sign-up from an invite link: the workspace just joined (absent when there was none to join)
+  joinedWorkspaceId?: string;
 };
+
+// The user of a Google sign-in; joinedWorkspaceId: like AuthResponse, on the sign-up only
+export type GoogleSignInUser = User & { joinedWorkspaceId?: string };
 
 export type JwtPayload = { sub: string; email: string };
 
@@ -82,9 +87,9 @@ export class AuthService {
       throw error;
     }
 
-    // Every account starts with its own workspace, as its project manager
-    await this.workspacesService.createPersonal(user);
-    return this.buildResponse(user);
+    const joinedWorkspaceId = await this.startWorkspace(user, dto.invite);
+    const response = await this.buildResponse(user);
+    return joinedWorkspaceId ? { ...response, joinedWorkspaceId } : response;
   }
 
   async login(dto: LoginDto): Promise<AuthResponse> {
@@ -135,7 +140,7 @@ export class AuthService {
   async validateGoogleUser(
     data: GoogleUserData,
     invite: string | null = null,
-  ): Promise<User> {
+  ): Promise<GoogleSignInUser> {
     const byProvider = await this.usersService.findByProviderId(
       data.providerId,
     );
@@ -162,29 +167,41 @@ export class AuthService {
       providerId: data.providerId,
       avatarUrl: data.avatarUrl,
     });
-    // Invited: joins that workspace with the invite's role, without a personal workspace
-    if (invite && (await this.joinInvitedWorkspace(invite, user))) {
-      return user;
-    }
-    // Like an email sign-up: their own workspace, as its project manager
-    await this.workspacesService.createPersonal(user);
-    return user;
+    const joinedWorkspaceId = await this.startWorkspace(user, invite);
+    return joinedWorkspaceId
+      ? Object.assign(user, { joinedWorkspaceId })
+      : user;
   }
 
-  // false when the invite cannot be used (expired, already used, sent to another email…): the new
+  // The first workspace of a new account (email or Google sign-up).
+  // Invited: the invited one, with the invite's role and no personal workspace; returns its id.
+  // Otherwise: "<first name>'s workspace", as its project manager; returns null.
+  private async startWorkspace(
+    user: User,
+    invite: string | null | undefined,
+  ): Promise<string | null> {
+    if (invite && INVITE_TOKEN.test(invite)) {
+      const workspaceId = await this.joinInvitedWorkspace(invite, user);
+      if (workspaceId) return workspaceId;
+    }
+    await this.workspacesService.createPersonal(user);
+    return null;
+  }
+
+  // null when the invite cannot be used (expired, already used, sent to another email…): the new
   // account then gets a personal workspace, and the invite page explains what happened
   private async joinInvitedWorkspace(
     invite: string,
     user: User,
-  ): Promise<boolean> {
+  ): Promise<string | null> {
     try {
-      await this.workspacesService.acceptInvite(invite, user);
-      return true;
+      const joined = await this.workspacesService.acceptInvite(invite, user);
+      return joined.workspaceId;
     } catch (error) {
       this.logger.warn(
-        `Invite not accepted after Google sign-up (user ${user.id}): ${error instanceof Error ? error.message : String(error)}`,
+        `Invite not accepted after sign-up (user ${user.id}): ${error instanceof Error ? error.message : String(error)}`,
       );
-      return false;
+      return null;
     }
   }
 

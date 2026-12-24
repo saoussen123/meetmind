@@ -20,6 +20,7 @@ import {
   RolesGuard,
   WorkspaceGuard,
 } from '../workspaces/workspace.guard';
+import type { MeetingWithTaskCount } from '../tasks/task-counts';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
 import { Meeting } from './meeting.entity';
@@ -37,7 +38,9 @@ export class MeetingsController {
   ) {}
 
   @Get()
-  findAll(@CurrentWorkspace() workspace: WorkspaceContext): Promise<Meeting[]> {
+  findAll(
+    @CurrentWorkspace() workspace: WorkspaceContext,
+  ): Promise<MeetingWithTaskCount[]> {
     return this.meetingsService.findAll(workspace.workspaceId);
   }
 

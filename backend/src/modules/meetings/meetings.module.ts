@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { Task } from '../tasks/task.entity';
 import { WorkspacesModule } from '../workspaces/workspaces.module';
 import { Meeting } from './meeting.entity';
 import { MeetingsController } from './meetings.controller';
@@ -9,7 +10,7 @@ import { TranscriptsService } from './transcripts.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Meeting, TranscriptSegment]),
+    TypeOrmModule.forFeature([Meeting, Task, TranscriptSegment]),
     WorkspacesModule,
   ],
   controllers: [MeetingsController],

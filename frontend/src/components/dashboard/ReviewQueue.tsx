@@ -49,7 +49,7 @@ export default function ReviewQueue({ meetings, count }: ReviewQueueProps) {
                                             <span className="font-mono text-sm">{m.duration}</span>
                                         </>
                                     )}
-                                    {m.taskCount !== null && ` · ${plural(m.taskCount, "task")}`}
+                                    {m.taskCount !== null && ` · ${plural(m.taskCount, "task")} proposed`}
                                     {m.decisionCount !== null && ` · ${plural(m.decisionCount, "decision")} proposed`}
                                 </p>
                             </div>

@@ -40,6 +40,7 @@ export function onMeetingsChanged(listener: () => void): () => void {
 
 // Turns a meeting from GET /meetings into a row of MeetingsTable
 export function toMeetingRow(meeting: ApiMeeting): Meeting {
+    const extracted = meeting.status === "to_review" || meeting.status === "done";
     return {
         id: meeting.id,
         // No sequential number in the database yet: a short, stable reference from the id
@@ -48,9 +49,9 @@ export function toMeetingRow(meeting: ApiMeeting): Meeting {
         startedAt: meetingDisplayDate(meeting),
         duration: meeting.durationSeconds === null ? null : formatDuration(meeting.durationSeconds),
         status: meeting.status,
-        // Tasks and decisions come with the AI processing (Epics 3 and 4)
         tasksLabel: null,
-        taskCount: null,
+        // No task yet before the extraction: "—" instead of 0
+        taskCount: extracted || meeting.taskCount ? (meeting.taskCount ?? null) : null,
         decisionCount: null,
         action: meeting.status === "to_review" ? "review" : "open",
     };

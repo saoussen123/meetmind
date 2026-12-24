@@ -8,7 +8,7 @@ import RoleBadge from "@/components/ui/RoleBadge";
 import { acceptInvite, ApiError, getInvite } from "@/lib/api";
 import { clearSession, getToken, getUser } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/roles";
-import { setActiveWorkspaceId } from "@/lib/workspace";
+import { enterJoinedWorkspace, setActiveWorkspaceId } from "@/lib/workspace";
 import type { InviteInfo } from "@/types";
 
 type LoadState = { status: "loading" } | { status: "not_found" } | { status: "error"; message: string } | { status: "ready"; invite: InviteInfo };
@@ -80,7 +80,8 @@ function InviteContent() {
         try {
             const joined = await acceptInvite(token);
             // Opens the workspace just joined
-            setActiveWorkspaceId(joined.workspaceId);
+            if (joined.alreadyMember) setActiveWorkspaceId(joined.workspaceId);
+            else enterJoinedWorkspace(joined.workspaceId);
             router.replace("/dashboard");
         } catch (error) {
             if (error instanceof ApiError && error.status === 401) {

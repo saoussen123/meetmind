@@ -4,10 +4,11 @@ import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getMe } from "@/lib/api";
 import { saveSession } from "@/lib/auth";
-import { safeNextPath } from "@/lib/workspace";
+import { enterJoinedWorkspace, safeNextPath } from "@/lib/workspace";
 
 // The backend redirects here after Google sign-in with ?token=<jwt>, and &next=/invite/<token> when
-// the sign-in started on an invite page (GET /auth/google/callback)
+// the sign-in started on an invite page, or &joined=<workspace id> when it created an account that
+// joined the invited workspace (GET /auth/google/callback)
 function CallbackHandler() {
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -23,6 +24,12 @@ function CallbackHandler() {
         getMe(token)
             .then((user) => {
                 saveSession({ accessToken: token, user });
+                const joined = searchParams.get("joined");
+                if (joined) {
+                    enterJoinedWorkspace(joined);
+                    router.replace("/dashboard");
+                    return;
+                }
                 // Back to the invite page when the sign-in started there
                 router.replace(safeNextPath(searchParams.get("next")) ?? "/dashboard");
             })

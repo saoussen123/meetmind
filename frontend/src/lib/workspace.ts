@@ -17,6 +17,27 @@ export function clearActiveWorkspaceId(): void {
     document.cookie = `${COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
 }
 
+// Opens the workspace just joined with an invite: it becomes the active one, and WorkspaceProvider says
+// "Welcome to …" once. sessionStorage: the message survives the way to /dashboard, not the tab.
+const WELCOME_KEY = "meetmind_welcome";
+
+export function enterJoinedWorkspace(id: string): void {
+    setActiveWorkspaceId(id);
+    sessionStorage.setItem(WELCOME_KEY, id);
+}
+
+// The workspace to welcome the user to, once
+export function takeWelcomeWorkspaceId(): string | null {
+    const id = sessionStorage.getItem(WELCOME_KEY);
+    sessionStorage.removeItem(WELCOME_KEY);
+    return id;
+}
+
+// The invite token of ?next=/invite/<token>, null for any other path
+export function inviteTokenFrom(next: string | null): string | null {
+    return next?.match(/^\/invite\/([A-Za-z0-9_-]{20,64})$/)?.[1] ?? null;
+}
+
 // "Saoussen's workspace" → "SW" · "MeetMind" → "ME"
 export function workspaceInitials(name: string): string {
     const words = name

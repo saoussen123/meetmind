@@ -9,6 +9,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { getMetadataArgsStorage } from 'typeorm';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
+import { Task } from '../tasks/task.entity';
 import { Meeting } from './meeting.entity';
 import { MeetingsService } from './meetings.service';
 import { TranscriptSegment } from './transcript-segment.entity';
@@ -24,6 +25,9 @@ describe('MeetingsService', () => {
     remove: jest.fn(),
     update: jest.fn(),
   };
+
+  // The grouped count of findAll; its SQL runs in workspaces.integration.spec
+  const tasksRepository = { createQueryBuilder: jest.fn() };
 
   const ME = 'user-me';
   // The active workspace: every query is scoped to it
@@ -54,6 +58,7 @@ describe('MeetingsService', () => {
       providers: [
         MeetingsService,
         { provide: getRepositoryToken(Meeting), useValue: repository },
+        { provide: getRepositoryToken(Task), useValue: tasksRepository },
       ],
     }).compile();
 
@@ -119,7 +124,23 @@ describe('MeetingsService', () => {
     const mine = [meeting()];
     repository.find.mockResolvedValue(mine);
 
-    await expect(meetingsService.findAll(WS)).resolves.toBe(mine);
+    const query = {
+      getRawMany: () =>
+        Promise.resolve([
+          { meetingId: 'meeting-id', status: 'todo', count: 3 },
+        ]),
+    };
+    tasksRepository.createQueryBuilder.mockReturnValue(
+      new Proxy(query, {
+        // Every builder step (select, where…) returns the builder
+        get: (target, key, self: unknown) =>
+          key === 'getRawMany' ? target.getRawMany : () => self,
+      }),
+    );
+
+    await expect(meetingsService.findAll(WS)).resolves.toEqual([
+      expect.objectContaining({ id: mine[0].id, taskCount: 3 }),
+    ]);
     expect(repository.find).toHaveBeenCalledWith({
       where: { workspaceId: WS },
       order: { createdAt: 'DESC' },

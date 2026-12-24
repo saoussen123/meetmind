@@ -12,8 +12,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import type { User } from '../users/user.entity';
-import type { AuthResponse, AuthUser } from './auth.service';
+import type { AuthResponse, AuthUser, GoogleSignInUser } from './auth.service';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -65,7 +64,7 @@ export class AuthController {
   @Get('google/callback')
   @UseGuards(GoogleAuthGuard)
   async googleCallback(@Req() req: Request, @Res() res: Response) {
-    const user = req.user as User | null | undefined;
+    const user = req.user as GoogleSignInUser | null | undefined;
 
     if (!user) {
       // access_denied: the user clicked "Cancel" on Google's consent screen
@@ -78,6 +77,12 @@ export class AuthController {
     }
 
     const token = await this.authService.signToken(user);
+    // New account that joined the invited workspace: straight into it (its invite is used by now)
+    if (user.joinedWorkspaceId) {
+      return res.redirect(
+        `${this.frontendUrl}/auth/callback?token=${encodeURIComponent(token)}&joined=${encodeURIComponent(user.joinedWorkspaceId)}`,
+      );
+    }
     // Back to the invite page when the sign-in started there, else /dashboard (frontend default)
     const { invite } = await this.authService.readGoogleState(req.query.state);
     const next = invite

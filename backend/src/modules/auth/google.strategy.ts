@@ -3,8 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import type { Request } from 'express';
 import { Profile, Strategy } from 'passport-google-oauth20';
-import { User } from '../users/user.entity';
-import { AuthService } from './auth.service';
+import { AuthService, type GoogleSignInUser } from './auth.service';
 
 // Everything Google sign-in needs (backend/.env). The redirect URI registered in Google Cloud Console
 // must be GOOGLE_CALLBACK_URL exactly, e.g. http://localhost:4000/auth/google/callback
@@ -45,7 +44,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     _accessToken: string,
     _refreshToken: string,
     profile: Profile,
-  ): Promise<User> {
+  ): Promise<GoogleSignInUser> {
     const email = profile.emails?.[0]?.value;
     if (!email) {
       throw new UnauthorizedException(

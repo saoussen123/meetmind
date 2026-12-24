@@ -6,6 +6,12 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import {
+  type MeetingWithTaskCount,
+  taskCountsByMeeting,
+  withTaskCount,
+} from '../tasks/task-counts';
+import { Task } from '../tasks/task.entity';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
 import { ParticipantDto } from './dto/meeting-fields';
@@ -28,13 +34,19 @@ export class MeetingsService {
   constructor(
     @InjectRepository(Meeting)
     private readonly meetingsRepository: Repository<Meeting>,
+    @InjectRepository(Task)
+    private readonly tasksRepository: Repository<Task>,
   ) {}
 
-  findAll(workspaceId: string): Promise<Meeting[]> {
-    return this.meetingsRepository.find({
+  async findAll(workspaceId: string): Promise<MeetingWithTaskCount[]> {
+    const meetings = await this.meetingsRepository.find({
       where: { workspaceId },
       order: { createdAt: 'DESC' },
     });
+    return withTaskCount(
+      meetings,
+      await taskCountsByMeeting(this.tasksRepository, workspaceId, meetings),
+    );
   }
 
   // Another workspace's meeting is a 404 too: its existence is not revealed
