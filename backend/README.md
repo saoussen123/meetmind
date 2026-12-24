@@ -1,47 +1,22 @@
 # MeetMind backend
 
-NestJS API used by the MeetMind frontend. It handles accounts (email/password and Google SSO),
-workspaces and roles (Project manager, Member, Viewer), meetings, live recording (relayed to the
-ai-service), the review of extracted decisions and tasks, Trello export and assignee emails.
-Data lives in PostgreSQL and the schema is managed with TypeORM migrations (no `synchronize`).
+NestJS API of MeetMind: accounts, workspaces and roles, meetings, live recording (relayed to the ai-service),
+task review, Trello and emails. Data is stored in PostgreSQL.
 
-## Setup
+Installation, environment variables and the demo are in the [root README](../README.md#getting-started).
 
-Node.js 22+ and PostgreSQL 16 are required.
-
-```bash
-cd backend
+```powershell
 npm install
-cp .env.example .env      # then fill in the values (never commit .env)
-npm run migration:run
-```
-
-Every variable is described in [.env.example](.env.example). Google SSO, Trello and email are
-optional: when their variables are empty the feature is turned off (Google SSO logs a warning at startup).
-
-## Run
-
-```bash
+npm run migration:run     # apply the database migrations
 npm run start:dev         # http://localhost:4000, restarts on change
-npm run build && npm run start:prod
 ```
 
-The ai-service must be running at `AI_SERVICE_URL` for recording and extraction.
-
-## Checks
-
-```bash
-npm test                  # unit and integration tests (the integration suite creates and drops a temporary database)
-npm run test:e2e
-npm run lint
-npm run build
-```
-
-## Migrations
-
-```bash
-npm run migration:show
-npm run migration:generate -- src/database/migrations/<Name>
-npm run migration:run
-npm run migration:revert
-```
+| Command | Purpose |
+| --- | --- |
+| `npm run build`, then `npm run start:prod` | Production build and start |
+| `npm test` | Unit and integration tests |
+| `npm run test:e2e` | End-to-end test |
+| `npm run lint` | Lint |
+| `npm run seed:demo` | Load the [demo](../README.md#demo) |
+| `npm run migration:generate -- src/database/migrations/<Name>` | Create a migration from entity changes |
+| `npm run migration:show`, `npm run migration:revert` | List migrations, undo the last one |

@@ -6,7 +6,7 @@ Only the backend talks to it; the browser never does.
 
 ## Setup (Windows, PowerShell)
 
-Python 3.9+ is required (3.13 recommended). `python` may only be the Microsoft Store alias: use the `py` launcher.
+Python 3.13 is required (the tested version). `python` may only be the Microsoft Store alias: use the `py` launcher.
 
 ```powershell
 cd ai-service
@@ -71,5 +71,6 @@ The prompt is `app/prompts/extract_tasks.txt`. Neither the API key nor the model
 Unit tests (no Speechmatics, Gemini or database needed), from ai-service/ with the venv active:
 
 ```powershell
+pip install -r requirements-dev.txt
 python -m pytest
 ```
