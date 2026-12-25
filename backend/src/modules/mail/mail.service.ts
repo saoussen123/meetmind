@@ -167,10 +167,7 @@ const HINTS: Record<string, string> = {
 
 // The SMTP answer itself ("550 5.1.1 … does not exist"), so the cause shows on /tasks.
 // Server answers do not contain the password; it is masked anyway if it ever appears.
-function describeMailError(
-  error: unknown,
-  secrets: string[] = [],
-): string {
+function describeMailError(error: unknown, secrets: string[] = []): string {
   const e = (error ?? {}) as SmtpError;
   const code = typeof e.code === 'string' ? e.code : null;
   const responseCode =
@@ -186,7 +183,16 @@ function describeMailError(
   for (const secret of secrets.filter((s) => s.length >= 4)) {
     detail = detail.split(secret).join('***');
   }
-  const hint = code ? HINTS[code] : undefined;
+  // nodemailer 11 refuses a malformed sender itself, before connecting: 'Invalid sender "…"'
+  const invalidSender = detail.startsWith('Invalid sender ');
+  if (invalidSender) detail = maskEmail(detail);
+  const senderRefused =
+    code === 'EENVELOPE' && (invalidSender || e.command === 'MAIL FROM');
+  const hint = senderRefused
+    ? 'The sender address was refused (check MAIL_FROM).'
+    : code
+      ? HINTS[code]
+      : undefined;
   const parts = [
     hint ?? 'The email could not be sent.',
     [code, responseCode].filter(Boolean).join(' '),

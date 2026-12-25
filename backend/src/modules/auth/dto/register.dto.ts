@@ -39,4 +39,10 @@ export class RegisterDto {
   @IsString()
   @MaxLength(100)
   lastName?: string;
+
+  // The token of the invite link the sign-up started from: the new account joins that workspace.
+  // An unusable one never blocks the sign-up (AuthService falls back to a personal workspace).
+  @IsOptional()
+  @IsString()
+  invite?: string;
 }

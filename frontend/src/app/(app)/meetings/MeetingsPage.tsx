@@ -184,7 +184,7 @@ export default function MeetingsPage() {
                 onUnauthorized={logout}
                 onSaved={(saved) => {
                     setEditing(null);
-                    updateList((list) => list.map((m) => (m.id === saved.id ? saved : m)));
+                    updateList((list) => list.map((m) => (m.id === saved.id ? { ...m, ...saved } : m)));
                     setMessage("Meeting updated.");
                 }}
             />

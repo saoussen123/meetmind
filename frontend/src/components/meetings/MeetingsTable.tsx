@@ -31,6 +31,17 @@ type MeetingsTableProps = {
 
 const muted = <span className="text-muted">—</span>;
 
+// "3", or "3 proposed" while the meeting waits for its review
+function TaskCount({ meeting }: { meeting: Meeting }) {
+    if (meeting.taskCount === null) return muted;
+    return (
+        <>
+            {meeting.taskCount}
+            {meeting.status === "to_review" && <span className="text-muted"> proposed</span>}
+        </>
+    );
+}
+
 export default function MeetingsTable({ meetings: source, variant = "full", initialFilter = "all", onEdit, onDelete }: MeetingsTableProps) {
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState<MeetingsFilter>(initialFilter);
@@ -136,7 +147,9 @@ export default function MeetingsTable({ meetings: source, variant = "full", init
                                     <td className="px-5 py-4">
                                         <StatusBadge status={m.status} />
                                     </td>
-                                    <td className="px-5 py-4 text-[15px] text-ink">{m.tasksLabel ?? muted}</td>
+                                    <td className="px-5 py-4 text-[15px] whitespace-nowrap text-ink">
+                                        <TaskCount meeting={m} />
+                                    </td>
                                     <td className="px-5 py-4 text-right">
                                         {onEdit && onDelete && isManager ? (
                                             <MeetingActionsMenu
@@ -203,7 +216,9 @@ function CompactTable({ meetings }: { meetings: Meeting[] }) {
                                 </td>
                                 <td className="px-6 py-4 text-[15px] whitespace-nowrap text-ink">{formatShortDate(m.startedAt)}</td>
                                 <td className="px-6 py-4 font-mono text-[13px] text-ink">{m.duration ?? muted}</td>
-                                <td className="px-6 py-4 text-[15px] text-ink">{m.taskCount ?? muted}</td>
+                                <td className="px-6 py-4 text-[15px] whitespace-nowrap text-ink">
+                                    <TaskCount meeting={m} />
+                                </td>
                                 <td className="px-6 py-4">
                                     <StatusBadge status={m.status} />
                                 </td>

@@ -1,5 +1,5 @@
 import { getToken } from "@/lib/auth";
-import { getActiveWorkspaceId } from "@/lib/workspace";
+import { getActiveWorkspaceId, inviteTokenFrom } from "@/lib/workspace";
 import type {
     AcceptedInvite,
     ApiMeeting,
@@ -114,7 +114,7 @@ export function getAuthProviders(): Promise<{ google: boolean }> {
 // Starts Google sign-in on the backend. From an invite page (next = /invite/<token>) the token goes
 // along: the backend keeps it through Google's redirect and sends the user back to the invite.
 export function googleSignInUrl(next: string | null): string {
-    const invite = next?.match(/^\/invite\/([A-Za-z0-9_-]{20,64})$/)?.[1];
+    const invite = inviteTokenFrom(next);
     return `${API_URL}/auth/google${invite ? `?invite=${invite}` : ""}`;
 }
 

@@ -7,7 +7,7 @@ import GoogleSignIn from "@/components/auth/GoogleSignIn";
 import Logo from "@/components/ui/Logo";
 import { apiPost, ApiError } from "@/lib/api";
 import { saveSession } from "@/lib/auth";
-import { nextFromUrl } from "@/lib/workspace";
+import { enterJoinedWorkspace, inviteTokenFrom, nextFromUrl } from "@/lib/workspace";
 import type { AuthResponse } from "@/types";
 
 // ?next=/invite/… read on the client (null during server rendering), without useSearchParams/Suspense
@@ -52,8 +52,16 @@ export default function RegisterPage() {
         setIsSubmitting(true);
 
         try {
-            const session = await apiPost<AuthResponse>("/auth/register", { firstName, lastName, email, password });
+            // From an invite link: the account joins that workspace directly
+            const invite = inviteTokenFrom(next) ?? undefined;
+            const session = await apiPost<AuthResponse>("/auth/register", { firstName, lastName, email, password, invite });
             saveSession(session);
+            if (session.joinedWorkspaceId) {
+                enterJoinedWorkspace(session.joinedWorkspaceId);
+                router.push("/dashboard");
+                return;
+            }
+            // The invite could not be used: its page says why
             router.push(next ?? "/dashboard");
         } catch (err) {
             // Backend messages: "An account already exists with this email.", validation errors...

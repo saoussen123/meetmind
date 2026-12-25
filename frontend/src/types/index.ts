@@ -12,6 +12,8 @@ export type User = {
 export type AuthResponse = {
     accessToken: string;
     user: User;
+    // Sign-up from an invite link: the workspace just joined
+    joinedWorkspaceId?: string;
 };
 
 // Same values as MEETING_STATUSES in backend/src/modules/meetings/meeting.entity.ts
@@ -45,6 +47,9 @@ export type ApiMeeting = {
     createdById: string;
     createdAt: string; // ISO date-time
     updatedAt: string;
+    // Only in the lists (GET /meetings, GET /dashboard/summary): the proposed tasks of a meeting to review,
+    // else every task except the rejected ones
+    taskCount?: number;
 };
 
 // A final segment saved during the live recording (GET /meetings/:id/transcript)
@@ -86,7 +91,7 @@ export type Meeting = {
     duration: string | null; // null until the recording is processed
     status: MeetingStatus;
     tasksLabel: string | null;
-    taskCount: number | null;
+    taskCount: number | null; // proposed tasks while status is to_review; null before the extraction
     decisionCount: number | null;
     action: "review" | "open";
 };

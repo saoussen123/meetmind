@@ -2,6 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { And, LessThan, MoreThanOrEqual, Repository } from 'typeorm';
 import { Meeting } from '../meetings/meeting.entity';
+import {
+  type MeetingWithTaskCount,
+  taskCountsByMeeting,
+  withTaskCount,
+} from '../tasks/task-counts';
 import { Task } from '../tasks/task.entity';
 
 // Lists on the dashboard show at most this many meetings
@@ -12,8 +17,8 @@ export type DashboardSummary = {
   meetingsLastMonth: number;
   toReviewCount: number;
   tasksToValidate: number; // proposed by the AI, waiting for the user's review
-  needsReview: Meeting[]; // status to_review, newest first
-  recentMeetings: Meeting[]; // any status, newest first
+  needsReview: MeetingWithTaskCount[]; // status to_review, newest first
+  recentMeetings: MeetingWithTaskCount[]; // any status, newest first
 };
 
 // Start of the current and of the previous calendar month, in the server's time zone
@@ -77,13 +82,20 @@ export class DashboardService {
       }),
     ]);
 
+    // One query for both lists
+    const taskCounts = await taskCountsByMeeting(
+      this.tasksRepository,
+      workspaceId,
+      [...needsReview, ...recentMeetings],
+    );
+
     return {
       meetingsThisMonth,
       meetingsLastMonth,
       toReviewCount,
       tasksToValidate,
-      needsReview,
-      recentMeetings,
+      needsReview: withTaskCount(needsReview, taskCounts),
+      recentMeetings: withTaskCount(recentMeetings, taskCounts),
     };
   }
 }

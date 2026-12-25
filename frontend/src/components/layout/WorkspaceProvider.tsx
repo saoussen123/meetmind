@@ -5,7 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import Logo from "@/components/ui/Logo";
 import { ApiError, createWorkspace, getWorkspaces } from "@/lib/api";
 import { clearSession } from "@/lib/auth";
-import { getActiveWorkspaceId, setActiveWorkspaceId } from "@/lib/workspace";
+import { ROLE_LABELS } from "@/lib/roles";
+import { getActiveWorkspaceId, setActiveWorkspaceId, takeWelcomeWorkspaceId } from "@/lib/workspace";
 import type { Workspace, WorkspaceRole } from "@/types";
 
 type WorkspaceContextValue = {
@@ -58,10 +59,15 @@ function pickActive(workspaces: Workspace[]): string | null {
 export default function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const router = useRouter();
     const [state, setState] = useState<State>({ status: "loading" });
+    const [toast, setToast] = useState("");
 
     const load = useCallback(async () => {
         try {
             const workspaces = await getWorkspaces();
+            // Just joined with an invite (only one of my workspaces can match)
+            const welcomeId = takeWelcomeWorkspaceId();
+            const joined = workspaces.find((w) => w.id === welcomeId);
+            if (joined) setToast(`Welcome to ${joined.name} — you joined as ${ROLE_LABELS[joined.role]}`);
             setState((current) => ({
                 status: "ready",
                 workspaces,
@@ -85,7 +91,6 @@ export default function WorkspaceProvider({ children }: { children: React.ReactN
         return () => clearTimeout(timer);
     }, [load]);
 
-    const [toast, setToast] = useState("");
     useEffect(() => {
         if (!toast) return;
         const timer = setTimeout(() => setToast(""), 3000);
@@ -239,8 +244,8 @@ function FirstWorkspace({ onCreate }: { onCreate: (name: string) => Promise<Work
             <form onSubmit={submit} className="card flex w-full max-w-[440px] flex-col gap-5 p-7" noValidate>
                 <Logo size="sm" />
                 <div className="flex flex-col gap-1">
-                    <h1 className="text-[22px] font-bold text-ink">Create your workspace</h1>
-                    <p className="text-[15px] text-muted">You are not in any workspace. Create one, or open an invite link from your team.</p>
+                    <h1 className="text-[22px] font-bold text-ink">You&apos;re not in any workspace yet</h1>
+                    <p className="text-[15px] text-muted">Create one to get started, or open an invite link from your team.</p>
                 </div>
                 <div className="flex flex-col gap-2">
                     <label htmlFor="first-workspace-name" className="label">
@@ -262,7 +267,7 @@ function FirstWorkspace({ onCreate }: { onCreate: (name: string) => Promise<Work
                     )}
                 </div>
                 <button type="submit" disabled={saving} className="btn-primary disabled:opacity-60">
-                    {saving ? "Creating…" : "Create workspace"}
+                    {saving ? "Creating…" : "Create a workspace"}
                 </button>
             </form>
         </div>

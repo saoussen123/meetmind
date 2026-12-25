@@ -9,6 +9,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource, MigrationInterface } from 'typeorm';
 import { postgresConnection } from '../../config/database.config';
+import type { AuthService as AuthServiceType } from '../auth/auth.service';
 import { CreateUsers1791715122368 } from '../../database/migrations/1791715122368-CreateUsers';
 import { AddGoogleAuthToUsers1791753400172 } from '../../database/migrations/1791753400172-AddGoogleAuthToUsers';
 import { CreateMeetings1796700952518 } from '../../database/migrations/1796700952518-CreateMeetings';
@@ -261,6 +262,7 @@ describeDb('Workspaces (PostgreSQL integration)', () => {
   describe('API', () => {
     let app: INestApplication<App>;
     let db: DataSource;
+    let authService: AuthServiceType;
 
     type Session = { token: string; id: string; workspaceId: string };
     const sessions: Record<string, Session> = {};
@@ -349,6 +351,9 @@ describeDb('Workspaces (PostgreSQL integration)', () => {
         jest.requireActual<typeof import('../../app.module')>(
           '../../app.module',
         );
+      const { AuthService } = jest.requireActual<
+        typeof import('../auth/auth.service')
+      >('../auth/auth.service');
       const moduleRef = await Test.createTestingModule({
         imports: [AppModule],
       }).compile();
@@ -358,6 +363,7 @@ describeDb('Workspaces (PostgreSQL integration)', () => {
       );
       await app.init();
       db = app.get(DataSource);
+      authService = app.get(AuthService);
 
       await register('boss', 'Boss');
       await register('member', 'Mia');
@@ -515,6 +521,203 @@ describeDb('Workspaces (PostgreSQL integration)', () => {
         await http()
           .get(`/invites/${'z'.repeat(43)}`)
           .expect(404);
+      });
+    });
+
+    describe('sign-up from an invite link', () => {
+      const freshEmail = () =>
+        `new-${randomBytes(4).toString('hex')}@example.com`;
+      const signUp = async (invite?: string) =>
+        (
+          await http()
+            .post('/auth/register')
+            .send({
+              email: freshEmail(),
+              password: 'Password1',
+              firstName: 'Nora',
+              invite,
+            })
+            .expect(201)
+        ).body as {
+          accessToken: string;
+          user: { id: string };
+          joinedWorkspaceId?: string;
+        };
+      const workspacesOf = async (token: string) =>
+        (
+          await http()
+            .get('/workspaces')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200)
+        ).body as { id: string; name: string; role: string }[];
+
+      it('email/password: only the invited workspace, with the invite role', async () => {
+        const { token } = await invite('boss', 'viewer');
+        const session = await signUp(token);
+
+        expect(session.joinedWorkspaceId).toBe(sessions.boss.workspaceId);
+        const mine = await workspacesOf(session.accessToken);
+        expect(mine).toHaveLength(1);
+        expect(mine[0]).toMatchObject({
+          id: sessions.boss.workspaceId,
+          role: 'viewer',
+        });
+      });
+
+      it('Google: only the invited workspace, with the invite role', async () => {
+        const { token } = await invite('boss', 'member');
+        const user = await authService.validateGoogleUser(
+          {
+            providerId: randomBytes(6).toString('hex'),
+            email: freshEmail(),
+            firstName: 'Gina',
+            lastName: null,
+            avatarUrl: null,
+          },
+          token,
+        );
+
+        expect(user.joinedWorkspaceId).toBe(sessions.boss.workspaceId);
+        const mine = await workspacesOf(await authService.signToken(user));
+        expect(mine).toHaveLength(1);
+        expect(mine[0]).toMatchObject({
+          id: sessions.boss.workspaceId,
+          role: 'member',
+        });
+      });
+
+      it.each([
+        ['no invite', () => Promise.resolve(undefined)],
+        [
+          'an expired invite',
+          async () => {
+            const { token } = await invite('boss', 'member');
+            await db.query(
+              `UPDATE "workspace_invites" SET "expiresAt" = now() - interval '1 minute' WHERE "token" = $1`,
+              [token],
+            );
+            return token;
+          },
+        ],
+      ])('%s: a personal workspace, as its manager', async (_label, make) => {
+        const session = await signUp(await make());
+
+        expect(session.joinedWorkspaceId).toBeUndefined();
+        expect(await workspacesOf(session.accessToken)).toEqual([
+          expect.objectContaining({
+            name: "Nora's workspace",
+            role: 'manager',
+          }),
+        ]);
+      });
+
+      it('without any workspace left: an empty list, the profile works, and one can be created', async () => {
+        const { token } = await invite('boss', 'member');
+        const session = await signUp(token);
+        const auth = { Authorization: `Bearer ${session.accessToken}` };
+        await http()
+          .delete(
+            `/workspaces/${sessions.boss.workspaceId}/members/${session.user.id}`,
+          )
+          .set(auth)
+          .expect(204);
+
+        expect(await workspacesOf(session.accessToken)).toEqual([]);
+        await http().get('/users/me').set(auth).expect(200);
+        await http()
+          .post('/workspaces')
+          .set(auth)
+          .send({ name: 'Fresh start' })
+          .expect(201);
+        expect(await workspacesOf(session.accessToken)).toEqual([
+          expect.objectContaining({ name: 'Fresh start', role: 'manager' }),
+        ]);
+      });
+    });
+
+    describe('task counts of the meeting lists', () => {
+      it('counts all but the rejected tasks, only the proposed ones in to_review, for every role', async () => {
+        const ws = sessions.boss.workspaceId;
+        const create = async (
+          title: string,
+          status: string,
+          tasks: string[],
+        ) => {
+          const created = await as('boss', 'post', '/meetings', ws)
+            .send({ title })
+            .expect(201);
+          const { id } = created.body as { id: string };
+          await db.query(
+            `UPDATE "meetings" SET "status" = $2 WHERE "id" = $1`,
+            [id, status],
+          );
+          for (const [position, taskStatus] of tasks.entries()) {
+            await db.query(
+              `INSERT INTO "tasks" ("meetingId", "workspaceId", "position", "title", "sourceQuote", "status")
+               VALUES ($1, $2, $3, 'T', 'q', $4)`,
+              [id, ws, position, taskStatus],
+            );
+          }
+          return id;
+        };
+        const expected = {
+          [await create('Reviewed', 'done', [
+            'todo',
+            'in_progress',
+            'done',
+            'rejected',
+          ])]: 3,
+          [await create('Waiting', 'to_review', [
+            'proposed',
+            'proposed',
+            'todo',
+            'rejected',
+          ])]: 2,
+          [await create('Empty', 'draft', [])]: 0,
+        };
+
+        type Row = { id: string; taskCount: number };
+        const countsIn = (rows: Row[]) =>
+          Object.fromEntries(
+            rows
+              .filter((row) => row.id in expected)
+              .map((row) => [row.id, row.taskCount]),
+          );
+        for (const role of ['manager', 'member', 'viewer']) {
+          const { token } = await invite('boss', role);
+          const joined = await http()
+            .post('/auth/register')
+            .send({
+              email: `count-${randomBytes(4).toString('hex')}@example.com`,
+              password: 'Password1',
+              invite: token,
+            })
+            .expect(201);
+          const read = async (path: string) =>
+            (
+              await http()
+                .get(path)
+                .set(
+                  'Authorization',
+                  `Bearer ${(joined.body as { accessToken: string }).accessToken}`,
+                )
+                .set('X-Workspace-Id', ws)
+                .expect(200)
+            ).body as unknown;
+
+          expect(countsIn((await read('/meetings')) as Row[])).toEqual(
+            expected,
+          );
+          const summary = (await read('/dashboard/summary')) as {
+            recentMeetings: Row[];
+          };
+          expect(countsIn(summary.recentMeetings)).toEqual(expected);
+          // The next tests need the boss to be the only manager
+          await db.query(
+            `DELETE FROM "workspace_members" WHERE "workspaceId" = $1 AND "userId" = $2`,
+            [ws, (joined.body as { user: { id: string } }).user.id],
+          );
+        }
       });
     });
 

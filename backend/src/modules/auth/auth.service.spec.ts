@@ -1,4 +1,8 @@
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
@@ -16,7 +20,10 @@ describe('AuthService', () => {
     create: jest.fn(),
   };
   const jwtService = { signAsync: jest.fn() };
-  const workspacesService = { createPersonal: jest.fn() };
+  const workspacesService = {
+    createPersonal: jest.fn(),
+    acceptInvite: jest.fn(),
+  };
 
   const dto = {
     email: 'feriel@example.com',
@@ -72,6 +79,44 @@ describe('AuthService', () => {
         firstName: 'Feriel',
         lastName: null,
       },
+    });
+  });
+
+  describe('sign-up from an invite link', () => {
+    const INVITE = 'a'.repeat(43);
+
+    beforeEach(() => usersService.findByEmail.mockResolvedValue(null));
+
+    it('joins the invited workspace, without a personal workspace', async () => {
+      workspacesService.acceptInvite.mockResolvedValue({
+        workspaceId: 'invited-ws',
+      });
+
+      const result = await authService.register({ ...dto, invite: INVITE });
+
+      expect(workspacesService.acceptInvite).toHaveBeenCalledWith(
+        INVITE,
+        expect.objectContaining({ id: 'user-id', email: dto.email }),
+      );
+      expect(workspacesService.createPersonal).not.toHaveBeenCalled();
+      expect(result.joinedWorkspaceId).toBe('invited-ws');
+    });
+
+    it('falls back to a personal workspace when the invite cannot be used', async () => {
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      workspacesService.acceptInvite.mockRejectedValue(new Error('expired'));
+
+      const result = await authService.register({ ...dto, invite: INVITE });
+
+      expect(workspacesService.createPersonal).toHaveBeenCalledTimes(1);
+      expect(result).not.toHaveProperty('joinedWorkspaceId');
+    });
+
+    it('ignores a malformed token', async () => {
+      await authService.register({ ...dto, invite: 'bad token!' });
+
+      expect(workspacesService.acceptInvite).not.toHaveBeenCalled();
+      expect(workspacesService.createPersonal).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -164,12 +164,16 @@ describe('Google sign-in', () => {
     it('with an invite: joins the invited workspace, without a personal workspace', async () => {
       usersService.findByProviderId.mockResolvedValue(null);
       usersService.findByEmail.mockResolvedValue(null);
-      workspacesService.acceptInvite.mockResolvedValue({ role: 'member' });
+      workspacesService.acceptInvite.mockResolvedValue({
+        workspaceId: 'invited-ws',
+        role: 'member',
+      });
 
       const user = await authService.validateGoogleUser(googleData, INVITE);
 
       expect(workspacesService.acceptInvite).toHaveBeenCalledWith(INVITE, user);
       expect(workspacesService.createPersonal).not.toHaveBeenCalled();
+      expect(user.joinedWorkspaceId).toBe('invited-ws');
     });
 
     it('with an unusable invite (expired, other email…): falls back to a personal workspace', async () => {
@@ -257,6 +261,28 @@ describe('Google sign-in', () => {
       expect(url.pathname).toBe('/auth/callback');
       expect(url.searchParams.get('token')).toBeTruthy();
       expect(url.searchParams.get('next')).toBe(`/invite/${INVITE}`);
+    });
+
+    it('a new account that joined the workspace goes straight into it, not back to its used invite', async () => {
+      const res = response();
+      const state = await authService.createGoogleState(INVITE);
+
+      await controller().googleCallback(
+        {
+          user: {
+            id: 'u',
+            email: 'mia@example.com',
+            joinedWorkspaceId: 'invited-ws',
+          },
+          query: { state },
+        } as unknown as Request,
+        res,
+      );
+
+      const url = new URL(res.redirect.mock.calls[0][0] as string);
+      expect(url.pathname).toBe('/auth/callback');
+      expect(url.searchParams.get('joined')).toBe('invited-ws');
+      expect(url.searchParams.has('next')).toBe(false);
     });
 
     it('without an invite: no next (the frontend opens /dashboard)', async () => {
